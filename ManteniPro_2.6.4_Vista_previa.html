@@ -2193,6 +2193,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         this.syncAllInstallationsWithSchema();
         localStorage.setItem(this.KEY, JSON.stringify(this.snapshot()));
         try { DriveSync.markDirty(); } catch (_e) {}
+        // Mantener sincronizadas las vistas visibles tras cualquier mutación persistida.
+        // Se difiere al siguiente microciclo para que el estado ya esté completamente actualizado.
+        try {
+          if (typeof UI !== 'undefined' && UI && typeof UI.refreshCurrent === 'function') {
+            UI.refreshCurrent();
+          }
+        } catch (e) { console.warn('ManteniPro: error al refrescar la vista tras guardar', e); }
       },
 
       seedEmpty() {
@@ -7577,17 +7584,40 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (tabName === 'expenses') ExpensesModule.render();
       },
 
+      refreshCurrent() {
+        const active = document.querySelector('.view-panel:not(.hidden)');
+        const tabName = active && active.id ? active.id.replace(/^view-/, '') : '';
+        const safe = (label, fn) => { try { fn(); } catch (e) { console.warn('ManteniPro: error refrescando ' + label, e); } };
+        if (tabName === 'calendar') {
+          safe('calendario mensual', () => CalendarModule.renderMonth());
+          safe('línea temporal', () => CalendarModule.renderDayTimeline());
+          safe('lista de tareas', () => JobsModule.render());
+        } else if (tabName === 'inventory') {
+          safe('almacén', () => InventoryModule.render());
+        } else if (tabName === 'dashboard') {
+          safe('panel', () => DashboardModule.render());
+          safe('analítica', () => AnalyticsModule.render());
+        } else if (tabName === 'notes') {
+          safe('notas', () => NotesTasksModule.render());
+        } else if (tabName === 'installations') {
+          safe('instalaciones', () => InstallationsModule.render());
+        } else if (tabName === 'expenses') {
+          safe('gastos', () => ExpensesModule.render());
+        }
+      },
+
       refreshAll() {
-        DashboardModule.render();
-        AnalyticsModule.render();
-        CalendarModule.renderMonth();
-        CalendarModule.renderDayTimeline();
-        JobsModule.render();
-        NotesTasksModule.render();
-        InventoryModule.render();
-        InstallationsModule.render();
-        ExpensesModule.render();
-        NotificationsModule.renderPanel();
+        const safe = (label, fn) => { try { fn(); } catch (e) { console.warn('ManteniPro: error refrescando ' + label, e); } };
+        safe('panel', () => DashboardModule.render());
+        safe('analítica', () => AnalyticsModule.render());
+        safe('calendario mensual', () => CalendarModule.renderMonth());
+        safe('línea temporal', () => CalendarModule.renderDayTimeline());
+        safe('lista de tareas', () => JobsModule.render());
+        safe('notas', () => NotesTasksModule.render());
+        safe('almacén', () => InventoryModule.render());
+        safe('instalaciones', () => InstallationsModule.render());
+        safe('gastos', () => ExpensesModule.render());
+        safe('notificaciones', () => NotificationsModule.renderPanel());
       }
     };
 
