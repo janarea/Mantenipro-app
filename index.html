@@ -268,7 +268,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 </style>
 </head>
 <body class="antialiased pb-20 md:pb-10">
-  <div id="scanner-modal" class="modal-backdrop hidden"><div class="modal-card modal-sm p-5 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold">Escanear código de barras</h3><button onclick="CodeScanner.close()" aria-label="Cerrar">✕</button></div><div id="barcode-video-frame" class="hidden overflow-hidden rounded-xl bg-black" style="width:min(100%,18rem);aspect-ratio:1 / 1;max-height:none;margin-inline:auto"><video id="barcode-video" autoplay muted playsinline style="display:block;width:100%;height:100%;object-fit:cover;object-position:center"></video></div><div id="scanner-controls" class="hidden grid grid-cols-2 gap-2"><div class="col-span-2"><label class="block text-[11px] font-semibold mb-1" for="scanner-camera-select">Cámara</label><select id="scanner-camera-select" onchange="CodeScanner.switchCamera(this.value)" class="w-full border rounded-lg p-2 text-xs bg-white"></select></div><div><label class="block text-[11px] font-semibold mb-1" for="scanner-zoom">Zoom</label><input id="scanner-zoom" type="range" min="1" max="1" step="0.1" value="1" oninput="CodeScanner.setZoom(this.value)" class="w-full"></div><div class="flex items-end"><button type="button" id="scanner-torch" onclick="CodeScanner.toggleTorch()" class="hidden w-full px-2 py-2 rounded-lg border text-xs font-semibold">☼ Linterna</button></div></div><div id="nfc-status" class="hidden" aria-live="polite"></div><p id="scanner-status" class="text-xs text-slate-600">También puedes introducir el código manualmente.</p><input id="barcode-manual" type="text" class="w-full p-3 border rounded-xl" placeholder="Código de barras (letras y números)" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="flex gap-2"><button onclick="CodeScanner.lookup(document.getElementById('barcode-manual').value)" class="flex-1 bg-blue-700 text-white rounded-xl p-2 text-sm">Buscar código</button><button onclick="CodeScanner.close()" class="p-2 border rounded-xl text-sm">Cerrar</button></div></div></div>
+  <div id="scanner-modal" class="modal-backdrop hidden"><div class="modal-card modal-sm p-5 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold">Escanear código de barras</h3><button onclick="CodeScanner.close()" aria-label="Cerrar">✕</button></div><div id="barcode-video-frame" class="hidden overflow-hidden rounded-xl bg-black" style="width:min(100%,18rem);aspect-ratio:1 / 1;max-height:none;margin-inline:auto"><video id="barcode-video" autoplay muted playsinline style="display:block;width:100%;height:100%;object-fit:cover;object-position:center"></video></div><div id="scanner-controls" class="hidden grid grid-cols-2 gap-2"><div class="col-span-2"><label class="block text-[11px] font-semibold mb-1" for="scanner-camera-select">Cámara</label><select id="scanner-camera-select" onchange="CodeScanner.switchCamera(this.value)" class="w-full border rounded-lg p-2 text-xs bg-white"></select></div><div><label class="block text-[11px] font-semibold mb-1" for="scanner-zoom">Zoom</label><input id="scanner-zoom" type="range" min="1" max="1" step="0.1" value="1" oninput="CodeScanner.setZoom(this.value)" class="w-full"></div><div class="flex items-end"><button type="button" id="scanner-torch" onclick="CodeScanner.toggleTorch()" class="hidden w-full px-2 py-2 rounded-lg border text-xs font-semibold">☼ Linterna</button></div></div><div class="flex gap-2"><button type="button" id="nfc-start-btn" onclick="NFCModule.start(true)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-semibold">Activar lector NFC</button><button type="button" id="nfc-stop-btn" onclick="NFCModule.stop()" class="hidden px-3 py-2 rounded-lg border text-xs font-semibold">Detener NFC</button></div><div id="nfc-status" class="text-[11px] text-slate-500">NFC funciona en paralelo con el lector de códigos cuando el navegador y el dispositivo lo admiten.</div><p id="scanner-status" class="text-xs text-slate-600">También puedes introducir el código manualmente.</p><input id="barcode-manual" type="text" class="w-full p-3 border rounded-xl" placeholder="Código de barras (letras y números)" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="flex gap-2"><button onclick="CodeScanner.lookup(document.getElementById('barcode-manual').value)" class="flex-1 bg-blue-700 text-white rounded-xl p-2 text-sm">Buscar código</button><button onclick="CodeScanner.close()" class="p-2 border rounded-xl text-sm">Cerrar</button></div></div></div>
 
   <!-- Avisos ligeros en pantalla y acción Deshacer tras eliminaciones -->
   <div id="toast-box" class="fixed bottom-20 md:bottom-6 right-4 z-[80] flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
@@ -1183,7 +1183,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="flex flex-wrap gap-2">
             <button type="button" id="inv-nfc-write" onclick="NFCModule.writeProduct(document.getElementById('inv-id').value)" class="flex-1 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold">Escribir etiqueta</button>
             <button type="button" id="inv-nfc-reassign" onclick="NFCModule.writeProduct(document.getElementById('inv-id').value)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-xs font-semibold">Reasignar etiqueta</button>
-            
+            <button type="button" onclick="NFCModule.start(true)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-xs font-semibold">Leer etiqueta</button>
           </div>
           <p id="inv-nfc-label-status" class="text-[10px] text-slate-600"></p>
         </section>
@@ -1346,7 +1346,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de gastos</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-expense-retention" onchange="SettingsModule.setRetention(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Se elimina la imagen al caducar; el registro del gasto se conserva.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600 mt-2">Preferencia de cámara</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="environment">Trasera (predeterminada)</option><option value="user">Frontal</option></select><p class="text-[10px] text-slate-500 mt-1">La selección se aplicará a los controles de captura compatibles.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Lector NFC</strong><label class="flex items-center justify-between gap-3 mt-2 text-xs text-slate-700"><span>Activar NFC</span><input id="settings-nfc-enabled" type="checkbox" class="w-5 h-5" onchange="SettingsModule.saveNfc(this.checked)"></label><p id="settings-nfc-status" class="text-[10px] text-slate-500 mt-1">La preferencia se conserva al cerrar y volver a abrir ManteniPro. El lector se inicia al primer toque tras abrir la aplicación, por las restricciones de Web NFC.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.4</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
@@ -4076,7 +4075,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           }
           delBtn.classList.remove('hidden');
 
-          (job.materials || []).forEach(m => this.addMaterialRow(m.sku, m.qty, Number(m.deductedQty ?? (job.stockDeducted ? m.qty : 0))||0, Number(m.pendingNfcQty)||0));
+          (job.materials || []).forEach(m => this.addMaterialRow(m.sku, m.qty, Number(m.deductedQty)||0, Number(m.pendingNfcQty)||0));
           (job.expenses || []).forEach(ex => this.addExpenseRow(ex.type, ex.amount, ex.concept || '', ex.id, ex.receiptImage || null));
         } else {
           document.getElementById('job-modal-title').textContent = 'Nueva Tarea / Avería';
@@ -4460,14 +4459,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const status = document.getElementById('job-status').value;
         const reminder = document.getElementById('job-reminder').value || 'none';
         let stockDeducted = existing ? Boolean(existing.stockDeducted) : false;
-
-        // deductStock descuenta únicamente qty - deductedQty - pendingNfcQty.
-        // Ejecutarlo también al editar tareas completadas permite descontar las unidades
-        // añadidas después, sin volver a descontar las que ya estaban registradas.
-        if (status === 'Completada' && materials.length > 0) {
-          this.deductStock(materials);
-          stockDeducted = true;
-        }
+        if (status === 'Completada' && materials.length > 0) stockDeducted = true;
 
         const nowIso = new Date().toISOString();
         const workSessions = existing && Array.isArray(existing.workSessions) ? [...existing.workSessions] : [];
@@ -4537,9 +4529,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
           }
         }
+        // Ajustar existencias por diferencia, incluyendo materiales añadidos o retirados al editar.
+        if (payload.stockDeducted) this.reconcileDeductedMaterials(existing?.materials || [], payload.materials);
         if (existing) {
           const idx = State.jobs.findIndex(j => j.id === id);
-          State.jobs[idx] = payload;
+          if (idx >= 0) State.jobs[idx] = payload;
         } else {
           State.jobs.push(payload);
         }
@@ -4551,9 +4545,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         Storage.save();
         this.closeModal();
         UI.refreshAll();
-        // Fuerza la actualización de la vista del calendario tras guardar, sin cambiar de día.
-        CalendarModule.renderMonth();
-        CalendarModule.renderDayTimeline();
+        if (!document.getElementById('view-calendar')?.classList.contains('hidden')) {
+          CalendarModule.renderMonth(); CalendarModule.renderDayTimeline(); this.render();
+        }
+        if (!document.getElementById('view-inventory')?.classList.contains('hidden')) InventoryModule.render();
         NotificationsModule.checkDueReminders();
 
         if (createdNewInstallation) {
@@ -4662,6 +4657,27 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         Helpers.toast('Tarea marcada como completada', 'success');
       },
 
+      reconcileDeductedMaterials(previousMaterials, nextMaterials) {
+        const previous = new Map();
+        (previousMaterials || []).forEach(m => {
+          const key = m.sku;
+          previous.set(key, (previous.get(key) || 0) + (Number(m.deductedQty) || 0));
+        });
+        const next = new Map();
+        (nextMaterials || []).forEach(m => next.set(m.sku, (next.get(m.sku) || 0) + Math.max(0, Number(m.qty) || 0)));
+        const keys = new Set([...previous.keys(), ...next.keys()]);
+        keys.forEach(key => {
+          const item = State.inventory.find(i => (i.sku || i.id) === key);
+          if (!item) return;
+          const before = previous.get(key) || 0;
+          const after = next.get(key) || 0;
+          const delta = after - before;
+          if (delta > 0) item.stock = Math.max(0, (Number(item.stock) || 0) - delta);
+          else if (delta < 0) item.stock = (Number(item.stock) || 0) + Math.abs(delta);
+        });
+        (nextMaterials || []).forEach(m => { m.deductedQty = Math.max(0, Number(m.qty) || 0); m.pendingNfcQty = 0; });
+      },
+
       deductStock(materials) {
         materials.forEach(m => {
           const item = State.inventory.find(i => (i.sku || i.id) === m.sku);
@@ -4678,6 +4694,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const id = document.getElementById('job-id').value;
         if (!id) return;
         const jobSnapshot = JSON.parse(JSON.stringify(State.jobs.find(j => j.id === id) || null));
+        // Devolver al almacén exactamente las unidades descontadas por esta tarea.
+        if (jobSnapshot?.stockDeducted && Array.isArray(jobSnapshot.materials)) {
+          jobSnapshot.materials.forEach(m => {
+            const item = State.inventory.find(i => (i.sku || i.id) === m.sku);
+            const qty = Math.max(0, Number(m.deductedQty) || 0);
+            if (item && qty) item.stock = (Number(item.stock) || 0) + qty;
+          });
+        }
         State.jobs = State.jobs.filter(j => j.id !== id);
         const removedExpenses = ExpensesModule.removeJobExpenses(id);
         Storage.save();
@@ -5152,6 +5176,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         item.stock = Math.max(0, Number(item.stock) + Number(delta));
         Storage.save();
         UI.refreshAll();
+        // Forzar el repintado del inventario visible en la misma interacción.
+        if (!document.getElementById('view-inventory')?.classList.contains('hidden')) this.render();
       },
       adjustStockByInput(id, direction) {
         const item = State.inventory.find(i => i.id === id);
@@ -5328,10 +5354,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const SettingsModule = {
-      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const cam=localStorage.getItem('mpro-camera-pref')||'environment';const sel=document.getElementById('settings-camera-pref');if(sel)sel.value=cam;const nfc=document.getElementById('settings-nfc-enabled');if(nfc)nfc.checked=localStorage.getItem('mpro-nfc-enabled')!=='false';const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');},
+      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const cam=localStorage.getItem('mpro-camera-pref')||'environment';const sel=document.getElementById('settings-camera-pref');if(sel)sel.value=cam;const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');},
       close(){document.getElementById('settings-modal')?.classList.add('hidden');},
       saveCamera(value){localStorage.setItem('mpro-camera-pref',value);document.querySelectorAll('input[type=file][capture]').forEach(el=>el.setAttribute('capture',value));Helpers.toast('Preferencia de cámara guardada','success');},
-      saveNfc(enabled){const value=!!enabled;localStorage.setItem('mpro-nfc-enabled',String(value));if(value){NFCModule.bootstrapped=true;NFCModule.start(true);Helpers.toast('NFC activado','success');}else{NFCModule.stop(false);NFCModule.status('NFC desactivado desde Ajustes.');Helpers.toast('NFC desactivado','info');}},
       saveTheme(value){localStorage.setItem('mpro-theme',value==='dark'?'dark':'light');document.body.classList.toggle('mpro-dark',value==='dark');Helpers.toast('Tema actualizado','success');},
       applyTheme(){document.body.classList.toggle('mpro-dark',localStorage.getItem('mpro-theme')==='dark');},
       requestGeolocation(){if(!navigator.geolocation){Helpers.toast('Este navegador no admite geolocalización','warning');return;}navigator.geolocation.getCurrentPosition(()=>Helpers.toast('Permiso de ubicación concedido','success'),e=>Helpers.toast('No se pudo obtener ubicación: '+e.message,'warning'),{enableHighAccuracy:true,timeout:15000});},
@@ -6347,7 +6372,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
 
     const CodeScanner = {
-      stream: null, timer: null, detector: null, busy: false, targetFieldId: null, cameraDevices: [], selectedDeviceId: null, torchOn: false, cameraPreferenceKey: 'mantenipro_scanner_camera_v1', zoomPreferenceKey: 'mpro-scanner-zoom-v1',
+      stream: null, timer: null, detector: null, busy: false, targetFieldId: null, cameraDevices: [], selectedDeviceId: null, torchOn: false, cameraPreferenceKey: 'mantenipro_scanner_camera_v1',
       open(targetFieldId = null) {
         this.targetFieldId = targetFieldId;
         if (!this.selectedDeviceId) { try { this.selectedDeviceId = localStorage.getItem(this.cameraPreferenceKey) || null; } catch (_) {} }
@@ -6378,10 +6403,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         await this.start();
       },
       async setZoom(value) {
-        const numeric = Number(value);
-        if (Number.isFinite(numeric) && numeric > 0) { try { localStorage.setItem(this.zoomPreferenceKey, String(numeric)); } catch (_) {} }
         const track = this.stream?.getVideoTracks?.()[0]; if (!track?.applyConstraints) return;
-        try { await track.applyConstraints({ advanced: [{ zoom: numeric }] }); }
+        try { await track.applyConstraints({ advanced: [{ zoom: Number(value) }] }); }
         catch (_) { Helpers.toast('Este móvil no permite controlar el zoom desde la aplicación', 'info'); }
       },
       async toggleTorch() {
@@ -6406,8 +6429,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           return;
         }
         try {
-          const cameraFacing = localStorage.getItem('mpro-camera-pref') || 'environment';
-          const videoConstraints = { facingMode: { ideal: cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } };
+          const videoConstraints = this.selectedDeviceId
+            ? { deviceId: { exact: this.selectedDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }
+            : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } };
           this.stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
           const videoTrack = this.stream.getVideoTracks()[0];
           const controls = document.getElementById('scanner-controls');
@@ -6419,7 +6443,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
               if (videoTrack?.getSettings?.().deviceId) { this.selectedDeviceId = videoTrack.getSettings().deviceId; try { localStorage.setItem(this.cameraPreferenceKey, this.selectedDeviceId); } catch (_) {} }
               if (this.selectedDeviceId) cameraSelect.value = this.selectedDeviceId;
               if (controls) controls.classList.toggle('hidden', this.cameraDevices.length < 2 && !(videoTrack?.getCapabilities?.().zoom));
-              if (cameraSelect.parentElement) cameraSelect.parentElement.classList.add('hidden');
+              cameraSelect.parentElement.classList.toggle('hidden', this.cameraDevices.length < 2);
             } catch (_) { if (controls) controls.classList.add('hidden'); }
           }
           if (videoTrack && videoTrack.getCapabilities && videoTrack.applyConstraints) {
@@ -6435,7 +6459,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             const zoom = document.getElementById('scanner-zoom');
             const torch = document.getElementById('scanner-torch');
             const controls = document.getElementById('scanner-controls');
-            if (caps.zoom && zoom) { const savedZoom=Number(localStorage.getItem(this.zoomPreferenceKey)); const preferredZoom=Number.isFinite(savedZoom)&&savedZoom>0?savedZoom:1.5; zoom.min = String(caps.zoom.min || 1); zoom.max = String(caps.zoom.max || 1); zoom.step = String(caps.zoom.step || 0.1); zoom.value = String(Math.min(caps.zoom.max || 1, Math.max(caps.zoom.min || 1, preferredZoom))); zoom.parentElement.classList.remove('hidden'); try { await videoTrack.applyConstraints({advanced:[{zoom:Number(zoom.value)}]}); } catch (_) {} }
+            if (caps.zoom && zoom) { zoom.min = String(caps.zoom.min || 1); zoom.max = String(caps.zoom.max || 1); zoom.step = String(caps.zoom.step || 0.1); zoom.value = String(Math.min(caps.zoom.max || 1, Math.max(caps.zoom.min || 1, 1.5))); zoom.parentElement.classList.remove('hidden'); }
             else if (zoom) zoom.parentElement.classList.add('hidden');
             if (caps.torch && torch) torch.classList.remove('hidden'); else if (torch) torch.classList.add('hidden');
             if (controls) controls.classList.toggle('hidden', !(this.cameraDevices.length > 1 || caps.zoom || caps.torch));
@@ -6529,10 +6553,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
     const NFCModule = {
       reader: null, controller: null, active: false, currentProductId: null, restartOnVisible: false, wakeLock: null, bootstrapped: false,
-      status(message, warning=false) { const el=document.getElementById('nfc-status'); if(el)el.textContent=message; const settingsStatus=document.getElementById('settings-nfc-status'); if(settingsStatus)settingsStatus.textContent=message; if(warning)Helpers.toast(message,'warning'); },
+      status(message, warning=false) { const el=document.getElementById('nfc-status'); if(el)el.textContent=message; if(warning)Helpers.toast(message,'warning'); },
       supported() { return 'NDEFReader' in window && window.isSecureContext; },
       async start(userInitiated=false) {
-        if (localStorage.getItem('mpro-nfc-enabled') === 'false') { this.status('NFC está desactivado. Puedes activarlo desde Ajustes.'); return; }
         if (!this.supported()) { this.status('Este dispositivo o navegador no admite Web NFC. Usa el lector de códigos de barras.', true); return; }
         if (document.visibilityState !== 'visible') { this.restartOnVisible=true; this.status('El lector NFC se activará cuando ManteniPro vuelva a primer plano.'); return; }
         try {
@@ -6542,6 +6565,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           await this.reader.scan({ signal: this.controller.signal });
           this.active = true; this.restartOnVisible = true;
           try { if ('wakeLock' in navigator) this.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+          const startBtn=document.getElementById('nfc-start-btn'), stopBtn=document.getElementById('nfc-stop-btn');
+          if(startBtn)startBtn.classList.add('hidden'); if(stopBtn)stopBtn.classList.remove('hidden');
           this.status('NFC activo en primer plano. Acerca una etiqueta al móvil.');
           this.reader.onreading = event => this.handleReading(event);
           this.reader.onreadingerror = () => this.status('No se pudo leer la etiqueta NFC. Vuelve a acercarla.', true);
@@ -6554,6 +6579,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         try { this.controller?.abort(); } catch(_) {}
         this.controller=null; this.reader=null;
         try { this.wakeLock?.release(); } catch (_) {} this.wakeLock=null;
+        const startBtn=document.getElementById('nfc-start-btn'), stopBtn=document.getElementById('nfc-stop-btn');
+        if(startBtn)startBtn.classList.remove('hidden'); if(stopBtn)stopBtn.classList.add('hidden');
         if(manual)this.status('Lector NFC detenido.');
       },
       useProductInTask(item) {
@@ -6635,18 +6662,16 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         } catch(err) { this.status(`No se pudo escribir la etiqueta NFC: ${err?.message||'error desconocido'}`, true); }
       },
       init() {
-        const enabled = localStorage.getItem('mpro-nfc-enabled') !== 'false';
-        const setting = document.getElementById('settings-nfc-enabled'); if (setting) setting.checked = enabled;
         document.addEventListener('visibilitychange',()=>{
-          if(document.visibilityState!=='visible' && this.active) { this.stop(false); this.restartOnVisible=localStorage.getItem('mpro-nfc-enabled')!=='false'; }
-          else if(document.visibilityState==='visible' && this.restartOnVisible && localStorage.getItem('mpro-nfc-enabled')!=='false') this.start(false);
+          if(document.visibilityState!=='visible' && this.active) { this.stop(false); this.restartOnVisible=true; }
+          else if(document.visibilityState==='visible' && this.restartOnVisible) this.start(false);
         });
-        // Web NFC requiere gesto del usuario: se recupera la preferencia guardada y se inicia
-        // el lector en la primera interacción tras abrir la aplicación, solo si estaba activado.
+        // Web NFC exige una activación del usuario para iniciar el escaneo. Se solicita una sola vez
+        // desde la primera interacción global, no desde una pantalla o botón de lectura concreto.
         const bootstrap = () => {
-          if (this.bootstrapped) return;
+          if (this.bootstrapped || !this.supported()) return;
           this.bootstrapped = true;
-          if (localStorage.getItem('mpro-nfc-enabled') !== 'false') this.start(true);
+          this.start(true);
         };
         document.addEventListener('pointerdown', bootstrap, { once:true, capture:true });
         document.addEventListener('keydown', bootstrap, { once:true, capture:true });
