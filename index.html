@@ -268,7 +268,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 </style>
 </head>
 <body class="antialiased pb-20 md:pb-10">
-  <div id="scanner-modal" class="modal-backdrop hidden"><div class="modal-card modal-sm p-5 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold">Escanear código de barras</h3><button onclick="CodeScanner.close()" aria-label="Cerrar">✕</button></div><div id="barcode-video-frame" class="hidden overflow-hidden rounded-xl bg-black" style="width:min(100%,18rem);aspect-ratio:1 / 1;max-height:none;margin-inline:auto"><video id="barcode-video" autoplay muted playsinline style="display:block;width:100%;height:100%;object-fit:cover;object-position:center"></video></div><div id="scanner-controls" class="hidden grid grid-cols-2 gap-2"><div class="col-span-2"><label class="block text-[11px] font-semibold mb-1" for="scanner-camera-select">Cámara</label><select id="scanner-camera-select" onchange="CodeScanner.switchCamera(this.value)" class="w-full border rounded-lg p-2 text-xs bg-white"></select></div><div><label class="block text-[11px] font-semibold mb-1" for="scanner-zoom">Zoom</label><input id="scanner-zoom" type="range" min="1" max="1" step="0.1" value="1" oninput="CodeScanner.setZoom(this.value)" class="w-full"></div><div class="flex items-end"><button type="button" id="scanner-torch" onclick="CodeScanner.toggleTorch()" class="hidden w-full px-2 py-2 rounded-lg border text-xs font-semibold">☼ Linterna</button></div></div><div class="flex gap-2"><button type="button" id="nfc-start-btn" onclick="NFCModule.start(true)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-semibold">Activar lector NFC</button><button type="button" id="nfc-stop-btn" onclick="NFCModule.stop()" class="hidden px-3 py-2 rounded-lg border text-xs font-semibold">Detener NFC</button></div><div id="nfc-status" class="text-[11px] text-slate-500">NFC funciona en paralelo con el lector de códigos cuando el navegador y el dispositivo lo admiten.</div><p id="scanner-status" class="text-xs text-slate-600">También puedes introducir el código manualmente.</p><input id="barcode-manual" type="text" class="w-full p-3 border rounded-xl" placeholder="Código de barras (letras y números)" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="flex gap-2"><button onclick="CodeScanner.lookup(document.getElementById('barcode-manual').value)" class="flex-1 bg-blue-700 text-white rounded-xl p-2 text-sm">Buscar código</button><button onclick="CodeScanner.close()" class="p-2 border rounded-xl text-sm">Cerrar</button></div></div></div>
+  <div id="scanner-modal" class="modal-backdrop hidden"><div class="modal-card modal-sm p-5 space-y-3"><div class="flex justify-between items-center"><h3 class="font-bold">Escanear código de barras</h3><button onclick="CodeScanner.close()" aria-label="Cerrar">✕</button></div><div id="barcode-video-frame" class="hidden overflow-hidden rounded-xl bg-black" style="width:min(100%,18rem);aspect-ratio:1 / 1;max-height:none;margin-inline:auto"><video id="barcode-video" autoplay muted playsinline style="display:block;width:100%;height:100%;object-fit:cover;object-position:center"></video></div><div id="scanner-controls" class="hidden grid grid-cols-2 gap-2"><div><label class="block text-[11px] font-semibold mb-1" for="scanner-zoom">Zoom</label><input id="scanner-zoom" type="range" min="1" max="1" step="0.1" value="1" oninput="CodeScanner.setZoom(this.value)" class="w-full"></div><div class="flex items-end"><button type="button" id="scanner-torch" onclick="CodeScanner.toggleTorch()" class="hidden w-full px-2 py-2 rounded-lg border text-xs font-semibold">☼ Linterna</button></div></div><p id="scanner-status" class="text-xs text-slate-600">También puedes introducir el código manualmente.</p><input id="barcode-manual" type="text" class="w-full p-3 border rounded-xl" placeholder="Código de barras (letras y números)" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="flex gap-2"><button onclick="CodeScanner.lookup(document.getElementById('barcode-manual').value)" class="flex-1 bg-blue-700 text-white rounded-xl p-2 text-sm">Buscar código</button><button onclick="CodeScanner.close()" class="p-2 border rounded-xl text-sm">Cerrar</button></div></div></div>
 
   <!-- Avisos ligeros en pantalla y acción Deshacer tras eliminaciones -->
   <div id="toast-box" class="fixed bottom-20 md:bottom-6 right-4 z-[80] flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
@@ -1183,7 +1183,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="flex flex-wrap gap-2">
             <button type="button" id="inv-nfc-write" onclick="NFCModule.writeProduct(document.getElementById('inv-id').value)" class="flex-1 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold">Escribir etiqueta</button>
             <button type="button" id="inv-nfc-reassign" onclick="NFCModule.writeProduct(document.getElementById('inv-id').value)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-xs font-semibold">Reasignar etiqueta</button>
-            <button type="button" onclick="NFCModule.start(true)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-xs font-semibold">Leer etiqueta</button>
+            <button type="button" onclick="NFCModule.start(false)" class="flex-1 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-emerald-800 text-xs font-semibold">Leer etiqueta</button>
           </div>
           <p id="inv-nfc-label-status" class="text-[10px] text-slate-600"></p>
         </section>
@@ -1345,7 +1345,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <button type="button" onclick="SettingsModule.close();InventoryModule.openCategoryModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Categorías del almacén</strong><span class="text-xs text-slate-500">Crear y renombrar categorías sin perder productos asociados</span></button>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de gastos</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-expense-retention" onchange="SettingsModule.setRetention(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Se elimina la imagen al caducar; el registro del gasto se conserva.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600 mt-2">Preferencia de cámara</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="environment">Trasera (predeterminada)</option><option value="user">Frontal</option></select><p class="text-[10px] text-slate-500 mt-1">La selección se aplicará a los controles de captura compatibles.</p></div>
+        <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
+        <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.4</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
@@ -5361,9 +5362,35 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const SettingsModule = {
-      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const cam=localStorage.getItem('mpro-camera-pref')||'environment';const sel=document.getElementById('settings-camera-pref');if(sel)sel.value=cam;const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');},
+      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');this.loadCameras(false);NFCModule.refreshSettingsUI();},
       close(){document.getElementById('settings-modal')?.classList.add('hidden');},
-      saveCamera(value){localStorage.setItem('mpro-camera-pref',value);document.querySelectorAll('input[type=file][capture]').forEach(el=>el.setAttribute('capture',value));Helpers.toast('Preferencia de cámara guardada','success');},
+      async loadCameras(forcePermission=false){
+        const select=document.getElementById('settings-camera-pref'),status=document.getElementById('settings-camera-status');if(!select)return;
+        const saved=localStorage.getItem('mpro-camera-device-id')||localStorage.getItem('mantenipro_scanner_camera_v1')||'';
+        if(!navigator.mediaDevices?.enumerateDevices){select.innerHTML='<option value="">Cámara no disponible</option>';if(status)status.textContent='Este navegador no permite enumerar las cámaras.';return;}
+        let tempStream=null;
+        try{
+          if(forcePermission || !saved){try{tempStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}catch(_){}}
+          let devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+          if(devices.some(d=>!d.label) && !tempStream){try{tempStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');}catch(_){}}
+          if(!devices.length && !tempStream){select.innerHTML='<option value="">No se detectaron cámaras</option>';if(status)status.textContent='Comprueba el permiso de cámara y pulsa «Actualizar cámaras disponibles».';return;}
+          select.innerHTML=devices.map((d,i)=>{const label=d.label||`Cámara ${i+1}`;return `<option value="${String(d.deviceId).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">${String(label).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</option>`;}).join('');
+          if(saved && devices.some(d=>d.deviceId===saved))select.value=saved;
+          else if(devices.length){const preferred=devices.find(d=>/back|rear|environment|trasera/i.test(d.label))||devices[0];select.value=preferred.deviceId;this.saveCamera(preferred.deviceId,true);}
+          if(status)status.textContent=devices.length?`${devices.length} cámara(s) detectada(s). La selección se aplicará al lector y a las capturas compatibles.`:'No se han podido identificar cámaras. Concede permiso y vuelve a actualizar.';
+        }catch(e){if(status)status.textContent='No se pudieron consultar las cámaras: '+(e?.message||'error');}
+        finally{if(tempStream)tempStream.getTracks().forEach(t=>t.stop());}
+      },
+      saveCamera(value,silent=false){
+        if(!value)return;
+        try{localStorage.setItem('mpro-camera-device-id',value);localStorage.setItem('mantenipro_scanner_camera_v1',value);}catch(_){}
+        const select=document.getElementById('settings-camera-pref');const label=select?.selectedOptions?.[0]?.textContent||'';
+        const facing=/front|user|frontal/i.test(label)?'user':'environment';
+        try{localStorage.setItem('mpro-camera-pref',facing);}catch(_){}
+        document.querySelectorAll('input[type=file][capture]').forEach(el=>el.setAttribute('capture',facing));
+        if(CodeScanner){CodeScanner.selectedDeviceId=value;}
+        if(!silent)Helpers.toast('Cámara seleccionada','success');
+      },
       saveTheme(value){localStorage.setItem('mpro-theme',value==='dark'?'dark':'light');document.body.classList.toggle('mpro-dark',value==='dark');Helpers.toast('Tema actualizado','success');},
       applyTheme(){document.body.classList.toggle('mpro-dark',localStorage.getItem('mpro-theme')==='dark');},
       requestGeolocation(){if(!navigator.geolocation){Helpers.toast('Este navegador no admite geolocalización','warning');return;}navigator.geolocation.getCurrentPosition(()=>Helpers.toast('Permiso de ubicación concedido','success'),e=>Helpers.toast('No se pudo obtener ubicación: '+e.message,'warning'),{enableHighAccuracy:true,timeout:15000});},
@@ -6379,7 +6406,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
 
     const CodeScanner = {
-      stream: null, timer: null, detector: null, busy: false, targetFieldId: null, cameraDevices: [], selectedDeviceId: null, torchOn: false, cameraPreferenceKey: 'mantenipro_scanner_camera_v1',
+      stream: null, timer: null, detector: null, busy: false, targetFieldId: null, cameraDevices: [], selectedDeviceId: null, torchOn: false, cameraPreferenceKey: 'mpro-camera-device-id',
       open(targetFieldId = null) {
         this.targetFieldId = targetFieldId;
         if (!this.selectedDeviceId) { try { this.selectedDeviceId = localStorage.getItem(this.cameraPreferenceKey) || null; } catch (_) {} }
@@ -6442,17 +6469,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           this.stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
           const videoTrack = this.stream.getVideoTracks()[0];
           const controls = document.getElementById('scanner-controls');
-          const cameraSelect = document.getElementById('scanner-camera-select');
-          if (navigator.mediaDevices.enumerateDevices && cameraSelect) {
-            try {
-              this.cameraDevices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-              cameraSelect.innerHTML = this.cameraDevices.map((d,i) => `<option value="${String(d.deviceId).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">${String(d.label || `Cámara ${i+1}`).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</option>`).join('');
-              if (videoTrack?.getSettings?.().deviceId) { this.selectedDeviceId = videoTrack.getSettings().deviceId; try { localStorage.setItem(this.cameraPreferenceKey, this.selectedDeviceId); } catch (_) {} }
-              if (this.selectedDeviceId) cameraSelect.value = this.selectedDeviceId;
-              if (controls) controls.classList.toggle('hidden', this.cameraDevices.length < 2 && !(videoTrack?.getCapabilities?.().zoom));
-              cameraSelect.parentElement.classList.toggle('hidden', this.cameraDevices.length < 2);
-            } catch (_) { if (controls) controls.classList.add('hidden'); }
-          }
+          if (videoTrack?.getSettings?.().deviceId && !this.selectedDeviceId) this.selectedDeviceId = videoTrack.getSettings().deviceId;
           if (videoTrack && videoTrack.getCapabilities && videoTrack.applyConstraints) {
             const caps = videoTrack.getCapabilities();
             const advanced = {};
@@ -6560,8 +6577,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
     const NFCModule = {
       reader: null, controller: null, active: false, currentProductId: null, restartOnVisible: false, wakeLock: null, bootstrapped: false,
-      status(message, warning=false) { const el=document.getElementById('nfc-status'); if(el)el.textContent=message; if(warning)Helpers.toast(message,'warning'); },
+      status(message, warning=false) { const el=document.getElementById('settings-nfc-status'); if(el)el.textContent=message; const legacy=document.getElementById('nfc-status'); if(legacy)legacy.textContent=message; if(warning)Helpers.toast(message,'warning'); },
       supported() { return 'NDEFReader' in window && window.isSecureContext; },
+      refreshSettingsUI(){const enabled=localStorage.getItem('mpro-nfc-enabled')==='1';const state=document.getElementById('settings-nfc-state'),button=document.getElementById('settings-nfc-toggle');if(state)state.textContent=this.active?'NFC activado y lector en funcionamiento':(enabled?'NFC activado; pendiente de reanudar':'NFC desactivado');if(button){button.textContent=enabled?'Desactivar NFC':'Activar NFC';button.classList.toggle('bg-emerald-50',enabled);button.classList.toggle('text-emerald-800',enabled);}},
+      async toggleFromSettings(){const enabled=localStorage.getItem('mpro-nfc-enabled')==='1';if(enabled){this.stop(true);this.refreshSettingsUI();}else{await this.start(true);this.refreshSettingsUI();}},
       async start(userInitiated=false) {
         if (!this.supported()) { this.status('Este dispositivo o navegador no admite Web NFC. Usa el lector de códigos de barras.', true); return; }
         if (document.visibilityState !== 'visible') { this.restartOnVisible=true; this.status('El lector NFC se activará cuando ManteniPro vuelva a primer plano.'); return; }
@@ -6571,24 +6590,23 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           this.reader = new NDEFReader();
           await this.reader.scan({ signal: this.controller.signal });
           this.active = true; this.restartOnVisible = true;
+          if(userInitiated) { try { localStorage.setItem('mpro-nfc-enabled','1'); } catch(_) {} }
+          this.refreshSettingsUI();
           try { if ('wakeLock' in navigator) this.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
-          const startBtn=document.getElementById('nfc-start-btn'), stopBtn=document.getElementById('nfc-stop-btn');
-          if(startBtn)startBtn.classList.add('hidden'); if(stopBtn)stopBtn.classList.remove('hidden');
           this.status('NFC activo en primer plano. Acerca una etiqueta al móvil.');
           this.reader.onreading = event => this.handleReading(event);
           this.reader.onreadingerror = () => this.status('No se pudo leer la etiqueta NFC. Vuelve a acercarla.', true);
         } catch (err) {
-          this.active=false; this.status(err?.name==='NotAllowedError'?'Permiso NFC denegado. Comprueba los permisos del navegador.':`No se pudo activar NFC: ${err?.message||'error desconocido'}`, true);
+          this.active=false; this.refreshSettingsUI(); this.status(err?.name==='NotAllowedError'?'Permiso NFC denegado. Comprueba los permisos del navegador.':`No se pudo activar NFC: ${err?.message||'error desconocido'}`, true);
         }
       },
       stop(manual=true) {
         this.active=false; this.restartOnVisible=false;
+        if(manual) { try { localStorage.setItem('mpro-nfc-enabled','0'); } catch(_) {} }
         try { this.controller?.abort(); } catch(_) {}
         this.controller=null; this.reader=null;
         try { this.wakeLock?.release(); } catch (_) {} this.wakeLock=null;
-        const startBtn=document.getElementById('nfc-start-btn'), stopBtn=document.getElementById('nfc-stop-btn');
-        if(startBtn)startBtn.classList.remove('hidden'); if(stopBtn)stopBtn.classList.add('hidden');
-        if(manual)this.status('Lector NFC detenido.');
+        this.refreshSettingsUI(); if(manual)this.status('Lector NFC detenido.');
       },
       useProductInTask(item) {
         if (!item) return;
@@ -6673,15 +6691,16 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           if(document.visibilityState!=='visible' && this.active) { this.stop(false); this.restartOnVisible=true; }
           else if(document.visibilityState==='visible' && this.restartOnVisible) this.start(false);
         });
-        // Web NFC exige una activación del usuario para iniciar el escaneo. Se solicita una sola vez
-        // desde la primera interacción global, no desde una pantalla o botón de lectura concreto.
-        const bootstrap = () => {
-          if (this.bootstrapped || !this.supported()) return;
+        // Si el usuario dejó NFC activado, conservar la preferencia y reanudarlo en la primera
+        // interacción tras abrir la app (Web NFC puede exigir activación del usuario).
+        this.refreshSettingsUI();
+        const resumeSaved = () => {
+          if (this.bootstrapped || !this.supported() || localStorage.getItem('mpro-nfc-enabled')!=='1') return;
           this.bootstrapped = true;
-          this.start(true);
+          this.start(false);
         };
-        document.addEventListener('pointerdown', bootstrap, { once:true, capture:true });
-        document.addEventListener('keydown', bootstrap, { once:true, capture:true });
+        document.addEventListener('pointerdown', resumeSaved, { capture:true });
+        document.addEventListener('keydown', resumeSaved, { capture:true });
       }
     };
 
