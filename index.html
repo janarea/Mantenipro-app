@@ -13,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.6.4 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
+  <title>ManteniPro 2.6.5 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1347,7 +1347,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.4</span></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.5</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
     </div>
@@ -3174,7 +3174,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const other = document.getElementById(otherId); if (other) other.value='';
       },
 
-      openModal(expId = null) {
+      openModal(expId = null, returnContext = null) {
+        this.modalReturnContext = returnContext || null;
         document.getElementById('exp-form').reset();
         const receiptPreview = document.getElementById('exp-receipt-preview');
         if (receiptPreview) { receiptPreview.src=''; receiptPreview.classList.add('hidden'); }
@@ -3208,6 +3209,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       closeModal() {
         document.getElementById('exp-modal').classList.add('hidden');
+        const context = this.modalReturnContext;
+        this.modalReturnContext = null;
+        if (context?.jobId) {
+          JobsModule.openDetail(context.jobId, context.returnContext || null);
+        } else if (context?.installationId) {
+          InstallationsModule.openDetail(context.installationId);
+        }
       },
 
       async save(e) {
@@ -3848,6 +3856,22 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
     const JobsModule = {
       nfcPendingAdjustments: [],
+      detailReturnContext: null,
+      closeDetail() {
+        document.getElementById('job-detail-modal')?.remove();
+        const context = this.detailReturnContext;
+        this.detailReturnContext = null;
+        if (context?.installationId) InstallationsModule.openDetail(context.installationId);
+      },
+      openExpenseFromDetail(jobId, expenseId) {
+        const job = State.jobs.find(item => item.id === jobId);
+        if (!job || !expenseId) return;
+        const expenseExists = State.expenses.some(item => item.id === expenseId) || (job.expenses || []).some(item => item.id === expenseId);
+        if (!expenseExists) { Helpers.toast('No se encuentra el gasto asociado', 'warning'); return; }
+        const returnContext = this.detailReturnContext;
+        document.getElementById('job-detail-modal')?.remove();
+        ExpensesModule.openModal(expenseId, { jobId, returnContext });
+      },
       rollbackNfcAdjustments() {
         if (!this.nfcPendingAdjustments.length) return;
         this.nfcPendingAdjustments.forEach(({sku, qty}) => { const item=State.inventory.find(i => (i.sku || i.id) === sku); if(item)item.stock=(Number(item.stock)||0)+qty; });
@@ -3971,9 +3995,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         }).join('');
       },
 
-      openDetail(jobId) {
+      openDetail(jobId, returnContext = null) {
         const job = State.jobs.find(j => j.id === jobId);
         if (!job) return;
+        this.detailReturnContext = returnContext || null;
         const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
         const inst = State.installations.find(i => i.id === job.instId);
         const linkedInstallationNotes = inst ? (State.notes || []).filter(n => n.linkRef === `installation:${inst.id}`) : [];
@@ -3981,7 +4006,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           ? `<div class="border-t border-amber-200 my-3 pt-3"><div class="rounded-xl border border-amber-200 bg-amber-50 p-3"><h3 class="text-sm font-bold text-amber-900">📝 Esta instalación tiene ${linkedInstallationNotes.length} ${linkedInstallationNotes.length === 1 ? 'nota asociada' : 'notas asociadas'}</h3><p class="text-xs text-amber-800 mt-1 mb-2">Consulta la información antes de realizar la intervención.</p><div class="space-y-2">${linkedInstallationNotes.map(n => `<button type="button" data-note-id="${esc(n.id)}" onclick="NotesTasksModule.openDetail(this.dataset.noteId,'note')" class="w-full text-left rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-amber-100">${esc(n.title || 'Nota sin título')}</button>`).join('')}</div></div></div>`
           : '';
         const recentEquipmentJobs = job.instId ? State.jobs.filter(j => j.instId === job.instId && j.id !== job.id).sort((a,b)=>`${b.date||''} ${b.startTime||''}`.localeCompare(`${a.date||''} ${a.startTime||''}`)).slice(0,10) : [];
-        const recentEquipmentHTML = recentEquipmentJobs.length ? recentEquipmentJobs.map(j=>`<button type="button" onclick="document.getElementById('job-detail-modal')?.remove();JobsModule.openDetail('${esc(j.id)}')" class="w-full text-left rounded-lg border border-slate-200 p-2.5 hover:bg-blue-50"><div class="flex items-center justify-between gap-2"><strong class="text-xs">${esc(Helpers.resolveJobType(j))}</strong><span class="text-[10px] text-slate-500">${esc(Helpers.formatDateShort(j.date))} · ${esc(j.startTime||'')}–${esc(j.endTime||'')}</span></div><p class="text-[11px] text-slate-600 mt-1">${esc(j.notes||'Sin descripción')}</p><span class="text-[10px] font-semibold">${esc(j.status||'')}</span></button>`).join('') : '<p class="text-xs text-slate-400">No hay otras intervenciones registradas para este equipo.</p>';
+        const recentEquipmentHTML = recentEquipmentJobs.length ? recentEquipmentJobs.map(j=>`<button type="button" onclick="document.getElementById('job-detail-modal')?.remove();JobsModule.openDetail('${esc(j.id)}',JobsModule.detailReturnContext)" class="w-full text-left rounded-lg border border-slate-200 p-2.5 hover:bg-blue-50"><div class="flex items-center justify-between gap-2"><strong class="text-xs">${esc(Helpers.resolveJobType(j))}</strong><span class="text-[10px] text-slate-500">${esc(Helpers.formatDateShort(j.date))} · ${esc(j.startTime||'')}–${esc(j.endTime||'')}</span></div><p class="text-[11px] text-slate-600 mt-1">${esc(j.notes||'Sin descripción')}</p><span class="text-[10px] font-semibold">${esc(j.status||'')}</span></button>`).join('') : '<p class="text-xs text-slate-400">No hay otras intervenciones registradas para este equipo.</p>';
         const completed = Helpers.isJobCompleted(job);
         const sessions = [{ date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, label: 'Primera intervención', index: -1 }]
           .concat((Array.isArray(job.calendarEntries) ? job.calendarEntries : []).map((entry, index) => ({ ...entry, label: entry.calendarEntryType || 'Reanudación', index })))
@@ -3998,14 +4023,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="grid grid-cols-2 gap-3 my-3"><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm font-semibold">${esc(Helpers.formatDateShort(job.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm font-semibold">${esc(job.startTime || '')} – ${esc(job.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(Helpers.resolveJobType(job))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">PRIORIDAD</div><div class="text-sm font-semibold">${esc(job.priority || 'Normal')}</div></div></div>
           <div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Descripción</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.notes || 'Sin descripción adicional.')}</p>
           ${(job.materials||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Materiales utilizados</h3><div class="space-y-1">${job.materials.map(m=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>${esc(m.name||m.sku||'Repuesto')}</span><strong>${Number(m.qty)||1} ud.</strong></div>`).join('')}</div></div>` : ''}
-          ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="mt-2 text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div>`).join('')}</div></div>` : ''}
+          ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
           <div class="border-t border-slate-200 my-3"></div><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones</h3><span class="text-[10px] text-slate-500">${sessions.length} sesión(es)</span></div>
           <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
-          <div class="flex flex-wrap gap-2 mt-4">${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="document.getElementById('job-detail-modal').remove()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
+          <div class="flex flex-wrap gap-2 mt-4">${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
         </div>`;
         document.body.appendChild(ov);
-        ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+        ov.addEventListener('click', e => { if (e.target === ov) this.closeDetail(); });
       },
 
       openInterventionDetail(jobId, entryIndex) {
@@ -4016,7 +4041,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const completed = ['Completada','Completado'].includes(String(entry.calendarStatus || ''));
         const ov = document.createElement('div'); ov.id = 'job-intervention-modal';
         ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:14px';
-        ov.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:430px;background:#fff;border-radius:18px;padding:18px"><div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base">Detalle de intervención</h3><button type="button" onclick="document.getElementById('job-intervention-modal').remove()" class="text-xl">×</button></div><div class="mt-4 space-y-3"><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(entry.calendarEntryType || 'Primera intervención')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm">${esc(Helpers.formatDateShort(entry.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm">${esc(entry.startTime || '')} – ${esc(entry.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">ESTADO</div><div class="text-sm font-semibold">${completed ? 'Completada' : esc(entry.calendarStatus || job.status || 'Pendiente')}</div></div></div><div class="flex gap-2 mt-5">${entryIndex >= 0 ? `<button type="button" onclick="JobsModule.deleteCalendarEntry('${esc(job.id)}',${entryIndex})" class="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 text-sm font-semibold">Eliminar</button>` : ''}<button type="button" onclick="document.getElementById('job-intervention-modal').remove();JobsModule.openDetail('${esc(job.id)}')" class="flex-1 px-3 py-2 rounded-xl border text-sm">Volver</button><button type="button" onclick="document.getElementById('job-intervention-modal').remove();${entryIndex < 0 ? `JobsModule.openModal('${esc(job.id)}')` : `JobsModule.openCalendarEntryEditor('${esc(job.id)}',${entryIndex})`}" class="flex-1 px-3 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold">Editar intervención</button></div></div>`;
+        ov.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:430px;background:#fff;border-radius:18px;padding:18px"><div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base">Detalle de intervención</h3><button type="button" onclick="document.getElementById('job-intervention-modal').remove()" class="text-xl">×</button></div><div class="mt-4 space-y-3"><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(entry.calendarEntryType || 'Primera intervención')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm">${esc(Helpers.formatDateShort(entry.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm">${esc(entry.startTime || '')} – ${esc(entry.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">ESTADO</div><div class="text-sm font-semibold">${completed ? 'Completada' : esc(entry.calendarStatus || job.status || 'Pendiente')}</div></div></div><div class="flex gap-2 mt-5">${entryIndex >= 0 ? `<button type="button" onclick="JobsModule.deleteCalendarEntry('${esc(job.id)}',${entryIndex})" class="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 text-sm font-semibold">Eliminar</button>` : ''}<button type="button" onclick="document.getElementById('job-intervention-modal').remove();JobsModule.openDetail('${esc(job.id)}',JobsModule.detailReturnContext)" class="flex-1 px-3 py-2 rounded-xl border text-sm">Volver</button><button type="button" onclick="document.getElementById('job-intervention-modal').remove();${entryIndex < 0 ? `JobsModule.openModal('${esc(job.id)}')` : `JobsModule.openCalendarEntryEditor('${esc(job.id)}',${entryIndex})`}" class="flex-1 px-3 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold">Editar intervención</button></div></div>`;
         document.body.appendChild(ov); ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
       },
 
@@ -5835,18 +5860,22 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const renderHistoryItem = j => {
               const jobType = Helpers.resolveJobType(j);
               const jobExpTotal = Helpers.getJobExpensesTotal(j);
+              const linkedExpenses = (j.expenses || []).filter(ex => ex && ex.id);
               return `
-                <button type="button" onclick="InstallationsModule.closeDetailModal();JobsModule.openDetail('${j.id}')" class="w-full text-left p-3 rounded-xl border border-slate-200 bg-white space-y-1 hover:bg-blue-50">
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-slate-900">${jobType}</span>
-                    <span class="text-slate-500">${Helpers.formatDateShort(j.date)} · ${j.startTime}-${j.endTime}</span>
-                  </div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="inline-block text-[11px] font-semibold ${Helpers.isJobCompleted(j) ? 'text-emerald-700' : 'text-amber-700'}">${j.status}</span>
-                    ${jobExpTotal > 0 ? `<span class="text-[11px] font-bold text-indigo-700">Gastos: ${Helpers.formatCurrency(jobExpTotal)}</span>` : ''}
-                  </div>
-                  ${j.notes ? `<p class="text-xs text-slate-600 whitespace-pre-line">${j.notes}</p>` : ''}
-                </button>
+                <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                  <button type="button" onclick="InstallationsModule.closeDetailModal();JobsModule.openDetail('${j.id}',{installationId:'${inst.id}'})" class="w-full text-left space-y-1 hover:text-blue-700">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="font-bold text-slate-900">${jobType}</span>
+                      <span class="text-slate-500">${Helpers.formatDateShort(j.date)} · ${j.startTime}-${j.endTime}</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="inline-block text-[11px] font-semibold ${Helpers.isJobCompleted(j) ? 'text-emerald-700' : 'text-amber-700'}">${j.status}</span>
+                      ${jobExpTotal > 0 ? `<span class="text-[11px] font-bold text-indigo-700">Gastos: ${Helpers.formatCurrency(jobExpTotal)}</span>` : ''}
+                    </div>
+                    ${j.notes ? `<p class="text-xs text-slate-600 whitespace-pre-line">${j.notes}</p>` : ''}
+                  </button>
+                  ${linkedExpenses.length ? `<div class="flex flex-wrap gap-2 border-t border-slate-100 pt-2">${linkedExpenses.map((ex,index)=>`<button type="button" onclick="InstallationsModule.closeDetailModal();ExpensesModule.openModal('${ex.id}',{installationId:'${inst.id}'})" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100">Ver gasto ${linkedExpenses.length>1?index+1:''} · ${Helpers.formatCurrency(ex.amount)}</button>`).join('')}</div>` : ''}
+                </div>
               `;
         };
         const historyHTML = jobs.length ? jobs.slice(0,10).map(renderHistoryItem).join('') : `<p class="text-xs text-slate-400 py-3">Sin intervenciones registradas en esta instalación.</p>`;
@@ -7905,7 +7934,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const VersionModule = {
-      current: '2.6.4',
+      current: '2.6.5',
       async check() {
         const label=document.getElementById('backup-version-label'); if(label) label.textContent='Versión '+this.current;
         if (!/^https?:$/.test(location.protocol)) return;
