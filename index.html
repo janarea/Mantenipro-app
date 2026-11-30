@@ -518,6 +518,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="p-3.5 rounded-xl bg-teal-50/55 border border-teal-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div class="space-y-0.5">
             <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="AnalyticsModule.openPastWorkdayEditor()" title="Corregir horario de un día anterior" aria-label="Corregir horario de un día anterior" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-teal-300 bg-white text-teal-800 hover:bg-teal-100 shadow-sm" style="flex:0 0 auto"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
               <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border bg-teal-50 text-teal-800 border-teal-200">Desplazamiento automático</span>
               <span class="text-xs font-bold text-slate-900">Franja de jornada laboral para huecos entre intervenciones</span>
             </div>
@@ -1474,7 +1475,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <div id="backup-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm p-5 space-y-4 animate-fade">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 shrink-0">
-        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.4</p></div>
+        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.5</p></div>
         <button type="button" onclick="Backup.closeModal()" class="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
       </div>
 
@@ -2319,6 +2320,65 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const h = this.ensureWorkdayHistory();
         if (h.length === 1) return `${h[0].start} - ${h[0].end}`;
         return h.map((e, i) => `${i === 0 ? 'inicio' : e.from}: ${e.start} - ${e.end}`).join(' | ');
+      },
+
+      openPastWorkdayEditor() {
+        const modal = document.getElementById('past-workday-modal');
+        const dateInput = document.getElementById('past-workday-date');
+        const startInput = document.getElementById('past-workday-start');
+        const endInput = document.getElementById('past-workday-end');
+        const today = Helpers.relDate(0);
+        dateInput.max = today;
+        dateInput.value = today;
+        const bounds = this.getWorkdayBounds(today);
+        startInput.value = bounds.startStr;
+        endInput.value = bounds.endStr;
+        this.updatePastWorkdayEditor();
+        modal.classList.remove('hidden');
+      },
+
+      updatePastWorkdayEditor() {
+        const date = document.getElementById('past-workday-date').value;
+        const start = document.getElementById('past-workday-start');
+        const end = document.getElementById('past-workday-end');
+        const today = Helpers.relDate(0);
+        if (!date) return;
+        const bounds = this.getWorkdayBounds(date);
+        if (start.dataset.date !== date) start.value = bounds.startStr;
+        if (end.dataset.date !== date) end.value = bounds.endStr;
+        start.dataset.date = date;
+        end.dataset.date = date;
+        const note = document.getElementById('past-workday-explanation');
+        if (note) note.textContent = date === today
+          ? 'Puedes ajustar el horario de hoy. El cambio recalculará los desplazamientos del día.'
+          : `Se corregirá el horario desde ${date}. Los horarios históricos posteriores que ya tengan un cambio registrado se conservarán. Se recalcularán los desplazamientos afectados.`;
+      },
+
+      savePastWorkday() {
+        const date = document.getElementById('past-workday-date').value;
+        const start = document.getElementById('past-workday-start').value;
+        const end = document.getElementById('past-workday-end').value;
+        const today = Helpers.relDate(0);
+        if (!date || date > today) { Helpers.toast('Selecciona un día válido, no futuro.', 'warning'); return; }
+        const sm = Helpers.timeToMinutes(start), em = Helpers.timeToMinutes(end);
+        if (sm === null || em === null || em <= sm) { Helpers.toast('El horario no es válido. La hora de fin debe ser posterior al inicio.', 'warning'); return; }
+        const h = this.ensureWorkdayHistory().filter(e => e.from !== date);
+        h.push({ from: date, start, end });
+        h.sort((a, b) => a.from.localeCompare(b.from));
+        State.analytics.workdayHistory = h;
+        // Mantener los valores actuales de la jornada sincronizados con el horario vigente.
+        const current = this.getWorkdayBounds(today);
+        State.analytics.workdayStart = current.startStr;
+        State.analytics.workdayEnd = current.endStr;
+        Storage.save();
+        document.getElementById('past-workday-modal').classList.add('hidden');
+        this.render();
+        CalendarModule.renderDayTimeline();
+        Helpers.toast('Horario guardado. Desplazamientos recalculados.', 'success');
+      },
+
+      closePastWorkdayEditor() {
+        document.getElementById('past-workday-modal').classList.add('hidden');
       },
 
       onWorkHoursChange() {
@@ -8184,5 +8244,30 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 </script>
 
 
+
+<div id="past-workday-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="past-workday-title">
+  <div class="modal-card modal-sm p-5 space-y-4">
+    <div class="flex items-center justify-between gap-3">
+      <h3 id="past-workday-title" class="font-bold text-slate-900">Corregir horario anterior</h3>
+      <button type="button" onclick="AnalyticsModule.closePastWorkdayEditor()" aria-label="Cerrar" class="text-xl px-2">×</button>
+    </div>
+    <p id="past-workday-explanation" class="text-xs leading-relaxed text-slate-600">Selecciona el día cuyo horario deseas corregir. Se recalcularán los desplazamientos afectados.</p>
+    <label class="block text-xs font-semibold text-slate-700">Día
+      <input id="past-workday-date" type="date" onchange="AnalyticsModule.updatePastWorkdayEditor()" class="mt-1 w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+    </label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="block text-xs font-semibold text-slate-700">Inicio de jornada
+        <input id="past-workday-start" type="time" class="mt-1 w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+      </label>
+      <label class="block text-xs font-semibold text-slate-700">Fin de jornada
+        <input id="past-workday-end" type="time" class="mt-1 w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+      </label>
+    </div>
+    <div class="flex gap-2 pt-1">
+      <button type="button" onclick="AnalyticsModule.closePastWorkdayEditor()" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">Cancelar</button>
+      <button type="button" onclick="AnalyticsModule.savePastWorkday()" class="flex-1 px-3 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold">Guardar y recalcular</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
