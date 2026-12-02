@@ -13,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.6.6 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
+  <title>ManteniPro 2.6.7 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1354,7 +1354,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.6</span></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.7</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
     </div>
@@ -1481,7 +1481,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <div id="backup-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm p-5 space-y-4 animate-fade">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 shrink-0">
-        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.6</p></div>
+        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.7</p></div>
         <button type="button" onclick="Backup.closeModal()" class="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
       </div>
 
@@ -4639,6 +4639,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           notes: document.getElementById('job-notes').value.trim(),
           materials,
           expenses,
+          // Conservar los adjuntos al guardar una edición: PhotoManager guarda
+          // los blobs en IndexedDB y sus metadatos dentro de la tarea.
+          photos: existing && Array.isArray(existing.photos) ? existing.photos : [],
           stockDeducted
         };
 
@@ -8036,7 +8039,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const VersionModule = {
-      current: '2.6.6',
+      current: '2.6.7',
       async check() {
         const label=document.getElementById('backup-version-label'); if(label) label.textContent='Versión '+this.current;
         if (!/^https?:$/.test(location.protocol)) return;
