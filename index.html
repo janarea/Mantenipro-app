@@ -13,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.6.5 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
+  <title>ManteniPro 2.6.6 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1066,6 +1066,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <textarea id="job-notes" rows="2" placeholder="Descripción de la intervención, mediciones, observaciones..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-600"></textarea>
         </div>
 
+        <section id="job-photo-panel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-xs font-bold text-slate-800">Fotografías de la tarea</h4><p class="text-[11px] text-slate-500">Añade imágenes desde la galería o haz fotos con la cámara. Se guardan en el dispositivo y se sincronizan con Drive.</p></div><div class="flex flex-wrap gap-2"><label class="cursor-pointer px-3 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold">▧ Galería<input id="job-photo-input" type="file" accept="image/*" multiple class="hidden" onchange="PhotoManager.addFiles('jobs', document.getElementById('job-id').value, this.files); this.value=''"></label><label class="cursor-pointer px-3 py-2 rounded-lg bg-slate-700 text-white text-xs font-semibold">📷 Cámara<input id="job-camera-input" type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="PhotoManager.addFiles('jobs', document.getElementById('job-id').value, this.files); this.value=''"></label></div></div>
+          <div id="job-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div><p id="job-photo-save-hint" class="text-[10px] text-amber-700">Guarda primero la tarea para poder adjuntar fotografías.</p>
+        </section>
+
         <!-- Repuestos utilizados con buscador sin tildes y descripciones completas -->
         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5 min-w-0">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1345,10 +1350,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <button type="button" onclick="SettingsModule.close();InstallationsModule.openGlobalFieldModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Campos técnicos de instalaciones</strong><span class="text-xs text-slate-500">Crear, editar, ordenar y configurar campos y secciones</span></button>
         <button type="button" onclick="SettingsModule.close();InventoryModule.openCategoryModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Categorías del almacén</strong><span class="text-xs text-slate-500">Crear y renombrar categorías sin perder productos asociados</span></button>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de gastos</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-expense-retention" onchange="SettingsModule.setRetention(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Se elimina la imagen al caducar; el registro del gasto se conserva.</p></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de tareas</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-job-retention" onchange="TaskPhotoRetention.set(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="1">1 mes</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Al caducar se borran las fotos del dispositivo y de Drive; la tarea y sus datos permanecen.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.5</span></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.6</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
     </div>
@@ -1475,7 +1481,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <div id="backup-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm p-5 space-y-4 animate-fade">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 shrink-0">
-        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.5</p></div>
+        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.6</p></div>
         <button type="button" onclick="Backup.closeModal()" class="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
       </div>
 
@@ -1751,6 +1757,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       notesCurrentTechnician: '',
       expenses: [],
       expensePhotoRetentionMonths: 'none',
+      jobPhotoRetentionMonths: 'none',
       notifications: []
     };
 
@@ -2133,6 +2140,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             State.notesCurrentTechnician = String(data.notesCurrentTechnician || '');
             State.expenses = Array.isArray(data.expenses) ? data.expenses : [];
             State.expensePhotoRetentionMonths = ['3','6','12','24'].includes(String(data.expensePhotoRetentionMonths)) ? String(data.expensePhotoRetentionMonths) : 'none';
+            State.jobPhotoRetentionMonths = ['1','3','6','12','24'].includes(String(data.jobPhotoRetentionMonths)) ? String(data.jobPhotoRetentionMonths) : 'none';
             State.expenses.forEach(ex => { if (ex.receiptImage && !ex.receiptPhotoCreatedAt) ex.receiptPhotoCreatedAt = ex.date ? new Date(ex.date + 'T12:00:00').getTime() : Date.now(); });
             State.notifications = Array.isArray(data.notifications) ? data.notifications : [];
             State.orderQuantities = data.orderQuantities || {};
@@ -2184,6 +2192,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           notesCurrentTechnician: State.notesCurrentTechnician,
           expenses: State.expenses,
           expensePhotoRetentionMonths: State.expensePhotoRetentionMonths || 'none',
+          jobPhotoRetentionMonths: State.jobPhotoRetentionMonths || 'none',
           notifications: State.notifications,
           orderQuantities: State.orderQuantities,
           soundEnabled: State.soundEnabled,
@@ -4084,13 +4093,29 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Descripción</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.notes || 'Sin descripción adicional.')}</p>
           ${(job.materials||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Materiales utilizados</h3><div class="space-y-1">${job.materials.map(m=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>${esc(m.name||m.sku||'Repuesto')}</span><strong>${Number(m.qty)||1} ud.</strong></div>`).join('')}</div></div>` : ''}
           ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
+          <div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Fotografías de esta tarea</h3><div id="job-detail-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div></div>
           <div class="border-t border-slate-200 my-3"></div><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones</h3><span class="text-[10px] text-slate-500">${sessions.length} sesión(es)</span></div>
           <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
-          <div class="flex flex-wrap gap-2 mt-4">${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
+          <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
         </div>`;
         document.body.appendChild(ov);
+        PhotoManager.render('jobs',job.id,'job-detail-photo-gallery',false,false);
         ov.addEventListener('click', e => { if (e.target === ov) this.closeDetail(); });
+      },
+
+      generatePDFReport(jobId) {
+        const job=State.jobs.find(j=>j.id===jobId); if(!job)return;
+        const inst=State.installations.find(i=>i.id===job.instId);
+        const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const money=v=>Helpers.formatCurrency(v);
+        const materials=(job.materials||[]).map(m=>`<tr><td>${esc(m.name||m.sku||'Repuesto')}</td><td>${Number(m.qty)||1}</td></tr>`).join('')||'<tr><td colspan="2">Sin materiales registrados</td></tr>';
+        const expenses=(job.expenses||[]).map(e=>`<tr><td>${esc(EXPENSE_META[Helpers.resolveExpenseType(e.type)]?.label||e.type||'Gasto')}</td><td>${esc(e.concept||'')}</td><td>${money(e.amount)}</td></tr>`).join('')||'<tr><td colspan="3">Sin gastos asociados</td></tr>';
+        const photos=(job.photos||[]).map(p=>`<div class="photo" data-photo="${esc(p.id)}"><p>${esc(p.name||'Fotografía')}</p><img alt="${esc(p.name||'Fotografía')}"></div>`).join('')||'<p>Sin fotografías adjuntas</p>';
+        const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe tarea ${esc(job.id)}</title><style>body{font:12px Arial,sans-serif;color:#172033;margin:28px}h1{font-size:22px;margin:0 0 6px}h2{font-size:14px;border-bottom:1px solid #cbd5e1;padding-bottom:5px;margin-top:22px}table{width:100%;border-collapse:collapse}td,th{padding:7px;border:1px solid #dbe2ea;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{background:#f4f6f8;padding:9px;border-radius:6px}.photos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.photo img{max-width:100%;max-height:300px;object-fit:contain}.muted{color:#64748b}@media print{body{margin:12mm}.photo{break-inside:avoid}}</style></head><body><h1>Informe de tarea</h1><p class="muted">Generado el ${new Date().toLocaleString('es-ES')}</p><h2>Datos de la tarea</h2><div class="grid"><div class="field"><b>Tipo</b><br>${esc(Helpers.resolveJobType(job))}</div><div class="field"><b>Estado</b><br>${esc(job.status||'')}</div><div class="field"><b>Instalación / Unidad</b><br>${esc(inst?.unit||job.unitName||'')}</div><div class="field"><b>Dirección</b><br>${esc(inst?.address||job.address||'')}</div><div class="field"><b>Fecha y horario</b><br>${esc(Helpers.formatDateShort(job.date))} · ${esc(job.startTime||'')}–${esc(job.endTime||'')}</div><div class="field"><b>Prioridad</b><br>${esc(job.priority||'Normal')}</div></div><h2>Descripción y observaciones</h2><p>${esc(job.notes||'Sin descripción')}</p><h2>Materiales y repuestos</h2><table><thead><tr><th>Material</th><th>Cantidad</th></tr></thead><tbody>${materials}</tbody></table><h2>Gastos asociados</h2><table><thead><tr><th>Tipo</th><th>Concepto</th><th>Importe</th></tr></thead><tbody>${expenses}</tbody></table><h2>Fotografías de la tarea</h2><div class="photos">${photos}</div></body></html>`;
+        const w=window.open('','_blank'); if(!w){Helpers.toast('Permite ventanas emergentes para generar el PDF','warning');return;} w.document.open();w.document.write(html);w.document.close();
+        const loadPhotos=async()=>{for(const p of (job.photos||[])){try{const blob=await PhotoManager.getBlob(p);if(!blob)continue;const data=await PhotoManager.blobBase64(blob);const img=w.document.querySelector(`[data-photo="${CSS.escape(p.id)}"] img`);if(img)img.src=`data:${blob.type||'image/jpeg'};base64,${data}`;}catch(e){}}};
+        loadPhotos().then(()=>setTimeout(()=>{w.focus();w.print();},500));
       },
 
       openInterventionDetail(jobId, entryIndex) {
@@ -4203,6 +4228,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         let remembered=jobId ? (State.jobs.find(j=>j.id===jobId)?.durationMinutes || Math.max(1,toM(endField.value)-toM(startField.value))) : 60;
         startField.onchange=()=>{if(!startField.value)return;endField.value=fromM(toM(startField.value)+remembered);};
         endField.onchange=()=>{const d=toM(endField.value)-toM(startField.value);if(d>0){remembered=d;endField.dataset.manualDuration=String(d);}};
+        const photoHint=document.getElementById('job-photo-save-hint');
+        const photoInputs=['job-photo-input','job-camera-input'].map(id=>document.getElementById(id));
+        photoInputs.forEach(el=>{if(el)el.disabled=!jobId;});
+        if(photoHint)photoHint.classList.toggle('hidden',!!jobId);
+        if(jobId) PhotoManager.render('jobs',jobId,'job-photo-gallery',true,false);
+        else document.getElementById('job-photo-gallery').innerHTML='<p class="col-span-full text-[11px] text-slate-400">Guarda la tarea para adjuntar fotografías.</p>';
         modal.classList.remove('hidden');
       },
 
@@ -4814,6 +4845,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     // Fotografías: blobs en IndexedDB (offline) y metadatos en el snapshot sincronizado.
     const PhotoManager = {
       DB: 'mantenipro_photos_v1', STORE: 'photos', dbPromise: null,
+      collection(type) { return type === 'inventory' ? State.inventory : type === 'installations' ? State.installations : State.jobs; },
+      entityLabel(type) { return type === 'inventory' ? 'producto' : type === 'installations' ? 'instalación' : 'tarea'; },
+      galleryId(type) { return type === 'inventory' ? 'inv-photo-gallery' : type === 'installations' ? 'inst-photo-gallery' : 'job-photo-gallery'; },
       db() {
         if (!this.dbPromise) this.dbPromise = new Promise((resolve, reject) => {
           const req = indexedDB.open(this.DB, 1);
@@ -4826,7 +4860,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async get(id) { const db=await this.db(); return new Promise((resolve,reject)=>{ const r=db.transaction(this.STORE).objectStore(this.STORE).get(id); r.onsuccess=()=>resolve(r.result||null); r.onerror=()=>reject(r.error); }); },
       async exportAll() {
         // Recover from Drive first when an image is cloud-only, so the backup is complete.
-        for (const entity of [...(State.installations||[]), ...(State.inventory||[])]) {
+        for (const entity of [...(State.installations||[]), ...(State.inventory||[]), ...(State.jobs||[])]) {
           for (const meta of (entity.photos||[])) {
             let local=await this.get(meta.id);
             if (!local?.blob && meta.driveFileId) {
@@ -4873,7 +4907,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
       async addFiles(type, entityId, files) {
         if (!entityId) { Helpers.toast('Guarda primero la ficha y vuelve a abrirla para añadir fotos', 'warning'); return; }
-        const entity = (type === 'inventory' ? State.inventory : State.installations).find(x=>x.id===entityId);
+        const entity = this.collection(type).find(x=>x.id===entityId);
         if (!entity) return;
         entity.photos = Array.isArray(entity.photos) ? entity.photos : [];
         const list = Array.from(files || []); if (!list.length) return;
@@ -4888,7 +4922,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (navigator.onLine && DriveSync.configured()) this.syncEntity(type,entityId);
       },
       async syncEntity(type, entityId) {
-        const entity=(type==='inventory'?State.inventory:State.installations).find(x=>x.id===entityId); if(!entity) return;
+        const entity=this.collection(type).find(x=>x.id===entityId); if(!entity) return;
         for (const meta of (entity.photos||[])) {
           if (meta.driveFileId) continue;
           try {
@@ -4911,8 +4945,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         return null;
       },
       async render(type, entityId, targetId = null, allowDelete = true, compact = false) {
-        const entity=(type==='inventory'?State.inventory:State.installations).find(x=>x.id===entityId); if(!entity) return;
-        const box=document.getElementById(targetId || (type==='inventory'?'inv-photo-gallery':'inst-photo-gallery')); if(!box) return;
+        const entity=this.collection(type).find(x=>x.id===entityId); if(!entity) return;
+        const box=document.getElementById(targetId || this.galleryId(type)); if(!box) return;
         const photos=Array.isArray(entity.photos)?entity.photos:[];
         if(!photos.length){box.innerHTML=compact?'':'<p class="col-span-full text-[11px] text-slate-400">Todavía no hay fotografías.</p>';return;}
         box.innerHTML=photos.map(p=> compact
@@ -4924,13 +4958,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             const blob=await this.getBlob(p);
             if(!blob){if(compact)node.innerHTML='<span class="text-[9px]">—</span>';else node.querySelector('div').textContent='Sin conexión';continue;}
             const url=URL.createObjectURL(blob);
-            if(compact){node.innerHTML=`<img src="${url}" alt="Fotografía de ${type==='inventory'?'producto':'instalación'}" class="w-full h-full object-cover">`;node.onclick=()=>window.open(url,'_blank');}
+            if(compact){node.innerHTML=`<img src="${url}" alt="Fotografía de ${this.entityLabel(type)}" class="w-full h-full object-cover">`;node.onclick=()=>window.open(url,'_blank');}
             else node.querySelector('div').innerHTML=`<img src="${url}" alt="Fotografía" class="w-full h-full object-cover cursor-zoom-in" onclick="window.open('${url}','_blank')">`;
           } catch(_e){if(compact)node.textContent='×';else node.querySelector('div').textContent='No disponible';}
         }
       },
       async removePhoto(type,entityId,photoId){
-        const entity=(type==='inventory'?State.inventory:State.installations).find(x=>x.id===entityId); if(!entity)return;
+        const entity=this.collection(type).find(x=>x.id===entityId); if(!entity)return;
         const p=(entity.photos||[]).find(x=>x.id===photoId); if(!p)return;
         if(p.driveFileId && DriveSync.configured() && navigator.onLine){try{await DriveSync.call({action:'deletePhoto',fileId:p.driveFileId});}catch(e){Helpers.toast('No se pudo borrar la copia de Drive: '+e.message,'warning');return;}}
         entity.photos=entity.photos.filter(x=>x.id!==photoId); try{const ix=JSON.parse(localStorage.getItem('mantenipro_visual_index_v1')||'{}');delete ix[photoId];localStorage.setItem('mantenipro_visual_index_v1',JSON.stringify(ix));}catch(e){} await this.remove(photoId); Storage.save(); this.render(type,entityId);
@@ -4939,7 +4973,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if(!DriveSync.configured()||!navigator.onLine)return;
         for(const x of State.installations) await this.syncEntity('installations',x.id);
         for(const x of State.inventory) await this.syncEntity('inventory',x.id);
+        for(const x of State.jobs) await this.syncEntity('jobs',x.id);
       }
+    };
+
+    const TaskPhotoRetention = {
+      set(value){const next=['1','3','6','12','24'].includes(String(value))?String(value):'none';const prev=State.jobPhotoRetentionMonths||'none';if(next!=='none'&&!window.confirm('Al caducar, las fotografías se eliminarán del dispositivo y de Google Drive. Los datos de las tareas se conservarán. ¿Continuar?')){const el=document.getElementById('settings-job-retention');if(el)el.value=prev;return;}State.jobPhotoRetentionMonths=next;Storage.save();if(next!=='none')this.purge();Helpers.toast('Conservación de fotografías de tareas actualizada','success');},
+      async purge(){const months=Number(State.jobPhotoRetentionMonths||0);if(!months)return;const cutoff=Date.now()-months*30.4375*86400000;let changed=false;for(const job of State.jobs||[]){const keep=[];for(const p of job.photos||[]){if(Number(p.createdAt||0)>=cutoff){keep.push(p);continue;}if(p.driveFileId){try{if(DriveSync.configured()&&navigator.onLine)await DriveSync.call({action:'deletePhoto',fileId:p.driveFileId});else keep.push(p); }catch(e){keep.push(p);continue;}}await PhotoManager.remove(p.id);changed=true;}job.photos=keep;}if(changed)Storage.save();},
+      start(){const el=document.getElementById('settings-job-retention');if(el)el.value=State.jobPhotoRetentionMonths||'none';if(State.jobPhotoRetentionMonths&&State.jobPhotoRetentionMonths!=='none')this.purge();}
     };
 
     const InventoryModule = {
@@ -7774,10 +7815,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       start() {
         this.load();
         this.setStatus(this.configured() ? 'syncing' : 'off');
+        setTimeout(()=>TaskPhotoRetention.start(),1200);
         if (!this.started) {
           this.started = true;
           document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.pull(false); });
-          window.addEventListener('online', () => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); }, 2500); });
+          window.addEventListener('online', () => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); TaskPhotoRetention.purge(); }, 2500); });
         }
         if (this.configured()) setTimeout(() => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); }, 5000); }, 0);
       },
@@ -7994,7 +8036,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const VersionModule = {
-      current: '2.6.5',
+      current: '2.6.6',
       async check() {
         const label=document.getElementById('backup-version-label'); if(label) label.textContent='Versión '+this.current;
         if (!/^https?:$/.test(location.protocol)) return;
