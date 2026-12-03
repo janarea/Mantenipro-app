@@ -13,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.6.7 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
+  <title>ManteniPro 2.6.8 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -258,6 +258,7 @@
       #reorder-modal tr { break-inside: avoid !important; page-break-inside: avoid !important; }
       #reorder-modal table, #reorder-modal tbody { break-inside: auto !important; page-break-inside: auto !important; }
       #reorder-modal .modal-footer { display: none !important; }
+      #reorder-preview-section { display: none !important; }
       #reorder-modal thead { display: table-header-group; }
       #reorder-modal .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
     }
@@ -1233,7 +1234,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         <div id="reorder-modal-items" class="space-y-2.5"></div>
 
-        <div class="space-y-1.6 pt-2 border-t border-slate-100">
+        <div id="reorder-preview-section" class="space-y-1.6 pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2">
             <label for="reorder-preview-textarea" class="text-xs font-bold uppercase tracking-wider text-slate-600">Listado (Código · Descripción · Cantidad)</label>
             <button type="button" onclick="InventoryModule.refreshReorderPreview()" class="text-[11px] font-semibold text-blue-700 hover:underline">Actualizar texto</button>
@@ -1354,7 +1355,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.7</span></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.8</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
     </div>
@@ -1481,7 +1482,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <div id="backup-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm p-5 space-y-4 animate-fade">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 shrink-0">
-        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.7</p></div>
+        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.8</p></div>
         <button type="button" onclick="Backup.closeModal()" class="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
       </div>
 
@@ -3678,9 +3679,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
           const dots = dayJobs.slice(0, 4).map(j => {
             const isDone = Helpers.isJobCompleted(j);
+            const isPaused = j.status === 'Pausada' || j.calendarStatus === 'Pausada';
             const isHigh = j.priority === 'Alta' || j.priority === 'Urgente';
-            const color = isDone ? 'bg-emerald-500' : isHigh ? 'bg-rose-500' : 'bg-amber-500';
-            return `<span class="cal-day-dot ${color}" title="${isDone ? 'Completada' : isHigh ? 'Prioridad alta' : 'Pendiente'}"></span>`;
+            const color = isDone ? 'bg-emerald-500' : isPaused ? 'bg-amber-500' : isHigh ? 'bg-rose-500' : 'bg-amber-500';
+            return `<span class="cal-day-dot ${color}" title="${isDone ? 'Completada' : isPaused ? 'Pausada' : isHigh ? 'Prioridad alta' : 'Pendiente'}"></span>`;
           }).join('');
 
           html += `
@@ -3795,11 +3797,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const unitLabel = inst ? inst.unit : (job.unitName || 'Sin unidad');
           const addressLabel = inst && inst.address ? inst.address : '';
           const isDone = Helpers.isJobCompleted(job) || job.calendarStatus === 'Completada' || job.status === 'Completada';
+          const isPaused = job.status === 'Pausada' || job.calendarStatus === 'Pausada';
           const isHigh = job.priority === 'Alta' || job.priority === 'Urgente';
 
           let palette = 'bg-amber-50 border-l-4 border-amber-500 text-amber-950 border border-amber-200';
           if (isDone) {
             palette = 'bg-emerald-50 border-l-4 border-emerald-500 text-emerald-950 border border-emerald-200';
+          } else if (isPaused) {
+            palette = 'bg-amber-50 border-l-4 border-amber-500 text-amber-950 border border-amber-300';
           } else if (isHigh) {
             palette = 'bg-rose-50 border-l-4 border-rose-500 text-rose-950 border border-rose-200';
           }
@@ -4625,7 +4630,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           durationMinutes: Math.max(1, Helpers.timeToMinutes(document.getElementById('job-end').value)-Helpers.timeToMinutes(startVal)),
           status,
           calendarEntries: existing && Array.isArray(existing.calendarEntries) ? existing.calendarEntries : [],
-          originalCalendarStatus: status === 'Completada' ? 'Completada' : (existing?.originalCalendarStatus || (status === 'Pausada' ? 'Pausada' : null)),
+          originalCalendarStatus: status === 'Completada' ? 'Completada' : status === 'Pausada' ? 'Pausada' : (existing?.originalCalendarStatus || null),
           workSessions,
           activeWorkStartedAt,
           pauseReason: status === 'Pausada' ? pauseReason : '',
@@ -4645,6 +4650,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           stockDeducted
         };
 
+        if (status === 'Pausada') {
+          payload.originalCalendarStatus = 'Pausada';
+          if (payload.calendarEntries.length) payload.calendarEntries[payload.calendarEntries.length - 1].calendarStatus = 'Pausada';
+        }
         if (status === 'Completada') {
           payload.originalCalendarStatus = 'Completada';
           payload.calendarEntries.forEach(entry => { entry.calendarStatus = 'Completada'; });
@@ -5278,7 +5287,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const overlay = document.createElement('div');
         overlay.id = 'mantenipro-product-matches';
         overlay.style.cssText = 'position:fixed;inset:0;z-index:100300;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:14px;';
-        overlay.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:460px;max-height:85vh;overflow:auto;background:#fff;border-radius:20px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.28);font-family:inherit"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px"><h3 style="font-size:17px;font-weight:800;color:#0f172a">Productos asociados</h3><button type="button" id="mp-products-close" aria-label="Cerrar" style="font-size:22px;color:#64748b;padding:2px 8px">×</button></div><p style="font-size:12px;color:#64748b;margin-bottom:12px">Se han encontrado ${matches.length} productos con el mismo ${identifierLabel}. Selecciona uno para abrir su ficha.</p><div id="mp-products-list" style="display:grid;gap:8px">${matches.map((item,index)=>`<button type="button" data-product-id="${String(item.id).replace(/"/g,'&quot;')}" style="text-align:left;border:1px solid #e2e8f0;border-radius:12px;padding:11px 12px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="min-width:0"><strong style="display:block;font-size:13px;color:#0f172a;overflow-wrap:anywhere">${String(item.name||'Producto').replace(/</g,'&lt;')}</strong><small style="display:block;font-size:11px;color:#64748b;margin-top:3px">${String(item.sku||'Sin referencia').replace(/</g,'&lt;')}${item.location?' · '+String(item.location).replace(/</g,'&lt;'):''}</small></span><span style="font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap">Abrir ›</span></button>`).join('')}</div></div>`;
+        const selectingForTask = typeof onSelect === 'function';
+        overlay.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:460px;max-height:85vh;overflow:auto;background:#fff;border-radius:20px;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.28);font-family:inherit"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px"><h3 style="font-size:17px;font-weight:800;color:#0f172a">Productos asociados</h3><button type="button" id="mp-products-close" aria-label="Cerrar" style="font-size:22px;color:#64748b;padding:2px 8px">×</button></div><p style="font-size:12px;color:#64748b;margin-bottom:12px">Se han encontrado ${matches.length} productos con el mismo ${identifierLabel}. ${selectingForTask ? 'Selecciona el material que quieres asociar a esta tarea.' : 'Selecciona uno para abrir su ficha.'}</p><div id="mp-products-list" style="display:grid;gap:8px">${matches.map((item,index)=>`<button type="button" data-product-id="${String(item.id).replace(/"/g,'&quot;')}" style="text-align:left;border:1px solid #e2e8f0;border-radius:12px;padding:11px 12px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="min-width:0"><strong style="display:block;font-size:13px;color:#0f172a;overflow-wrap:anywhere">${String(item.name||'Producto').replace(/</g,'&lt;')}</strong><small style="display:block;font-size:11px;color:#64748b;margin-top:3px">${String(item.sku||'Sin referencia').replace(/</g,'&lt;')}${item.location?' · '+String(item.location).replace(/</g,'&lt;'):''}</small></span><span style="font-size:11px;font-weight:700;color:#1d4ed8;white-space:nowrap">${selectingForTask ? 'Seleccionar ›' : 'Abrir ›'}</span></button>`).join('')}</div></div>`;
         document.body.appendChild(overlay);
         overlay.querySelector('#mp-products-close').onclick=()=>overlay.remove();
         overlay.querySelectorAll('[data-product-id]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.getAttribute('data-product-id');const selected=State.inventory.find(x=>x.id===id);overlay.remove();if(selected){if(typeof onSelect==='function')onSelect(selected);else this.openDetail(id);}}));
@@ -6793,15 +6803,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             return;
           }
         }
-        if (matches.length > 1) { InventoryModule.showProductMatches(matches, 'etiqueta NFC'); return; }
-        const item=matches[0];
         const jobModal=document.getElementById('job-modal');
         if(jobModal && !jobModal.classList.contains('hidden')) {
           if(matches.length>1) InventoryModule.showProductMatches(matches,'etiqueta NFC',selected=>this.useProductInTask(selected));
-          else this.useProductInTask(item);
+          else this.useProductInTask(matches[0]);
           return;
         }
-        InventoryModule.openDetail(item.id);
+        if (matches.length > 1) { InventoryModule.showProductMatches(matches, 'etiqueta NFC'); return; }
+        InventoryModule.openDetail(matches[0].id);
       },
       async writeProduct(productId) {
         const item=State.inventory.find(x=>x.id===productId); if(!item)return;
@@ -8039,7 +8048,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const VersionModule = {
-      current: '2.6.7',
+      current: '2.6.8',
       async check() {
         const label=document.getElementById('backup-version-label'); if(label) label.textContent='Versión '+this.current;
         if (!/^https?:$/.test(location.protocol)) return;
