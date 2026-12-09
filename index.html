@@ -3646,8 +3646,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       getCalendarEntries(dateStr) {
         const entries = [];
         State.jobs.forEach(job => {
-          // Destajo permanece en el historial, pero no ocupa espacio en el calendario.
-          if (Helpers.resolveJobType(job) === 'DESTAJO') return;
+          // Destajo se muestra normalmente en el calendario; solo se excluye del cómputo de horas.
           if (job.date === dateStr) entries.push({
             ...job,
             status: job.originalCalendarStatus || job.status,
