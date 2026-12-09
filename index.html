@@ -504,6 +504,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
             <select id="analytics-type-filter" onchange="AnalyticsModule.render()" aria-label="Filtrar por tipo de intervención o desplazamiento" class="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white">
               <option value="all">Todos los tiempos y tipos</option>
+              <option value="NORMAL">Todos excepto Destajo</option>
+              <option value="DESTAJO">Solo Destajo (sin horas)</option>
               <option value="AVERIA">AVERIA</option>
               <option value="REPARACION">REPARACION</option>
               <option value="MANTENIMIENTO">MANTENIMIENTO</option>
@@ -987,6 +989,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
               <option value="MANTENIMIENTO">MANTENIMIENTO</option>
               <option value="OCA">OCA</option>
               <option value="OTROS">OTROS</option>
+              <option value="DESTAJO">DESTAJO</option>
               <option value="RECORDATORIO">RECORDATORIO</option>
             </select>
           </div>
@@ -1667,7 +1670,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   </div>
 
   <script>
-    const INTERVENTION_TYPES = ['AVERIA', 'REPARACION', 'MANTENIMIENTO', 'OCA', 'OTROS'];
+    const INTERVENTION_TYPES = ['AVERIA', 'REPARACION', 'MANTENIMIENTO', 'OCA', 'OTROS', 'DESTAJO'];
     const ANALYTICS_TIME_CATEGORIES = ['AVERIA', 'REPARACION', 'MANTENIMIENTO', 'OCA', 'OTROS', 'DESPLAZAMIENTO'];
     const EXPENSE_TYPES = ['APARCAMIENTO', 'COMPRA PEQUENO MATERIAL', 'SALIDAS', 'OTROS'];
 
@@ -1696,6 +1699,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         label: 'Otros',
         badgeClass: 'bg-slate-100 text-slate-800 border-slate-200',
         barClass: 'bg-violet-600'
+      },
+      'DESTAJO': {
+        label: 'Destajo',
+        badgeClass: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200',
+        barClass: 'bg-fuchsia-600'
       },
       'DESPLAZAMIENTO': {
         label: 'Desplazamiento',
@@ -2416,7 +2424,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       computeTravelSegments(startDateStr, endDateStr, instFilter = 'all') {
         // Cada tramo de reanudación cuenta como una cita independiente para ordenar
         // todas las actividades de la jornada y calcular también el trayecto posterior.
-        const jobsInRange = State.jobs.flatMap(job => {
+        const jobsInRange = State.jobs.filter(job => Helpers.resolveJobType(job) !== 'DESTAJO').flatMap(job => {
           const items = [{ ...job, _calendarEntry: false }];
           (Array.isArray(job.calendarEntries) ? job.calendarEntries : []).forEach((entry, index) => {
             items.push({ ...job, ...entry, _calendarEntry: true, _entryIndex: index });
@@ -2706,7 +2714,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           : (instFilter.startsWith('unit:')
             ? decodeURIComponent(instFilter.slice(5))
             : (State.installations.find(i => i.id === instFilter)?.unit || 'Instalación'));
-        const typeLabel = typeFilter === 'all' ? 'Todos los tiempos' : INTERVENTION_META[typeFilter]?.label || typeFilter;
+        const typeLabel = typeFilter === 'all' ? 'Todos los tiempos y tipos' : typeFilter === 'NORMAL' ? 'Todos excepto Destajo' : INTERVENTION_META[typeFilter]?.label || typeFilter;
 
         const subtitleEl = document.getElementById('analytics-period-subtitle');
         if (subtitleEl) {
@@ -2740,6 +2748,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         periodInstJobs.forEach(j => {
           const t = Helpers.resolveJobType(j);
+          // Destajo se conserva como trabajo y gasto, pero nunca suma horas.
+          if (t === 'DESTAJO') return;
           const mins = Helpers.calcDurationMinutes(j.startTime, j.endTime);
           minutesByCategory[t] = (minutesByCategory[t] || 0) + mins;
           countByCategory[t] = (countByCategory[t] || 0) + 1;
@@ -2751,19 +2761,21 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const filteredJobs = includeJobs
           ? (typeFilter === 'all'
             ? periodInstJobs
-            : periodInstJobs.filter(j => Helpers.resolveJobType(j) === typeFilter))
+            : typeFilter === 'NORMAL'
+              ? periodInstJobs.filter(j => Helpers.resolveJobType(j) !== 'DESTAJO')
+              : periodInstJobs.filter(j => Helpers.resolveJobType(j) === typeFilter))
           : [];
 
         const activeTravelSegments = includeTravel ? travelSegments : [];
         const activeTravelMins = activeTravelSegments.reduce((sum, s) => sum + s.minutes, 0);
 
         const jobsMinutes = filteredJobs.reduce(
-          (acc, j) => acc + Helpers.calcDurationMinutes(j.startTime, j.endTime),
+          (acc, j) => acc + (Helpers.resolveJobType(j) === 'DESTAJO' ? 0 : Helpers.calcDurationMinutes(j.startTime, j.endTime)),
           0
         );
         const totalFilteredMinutes = jobsMinutes + activeTravelMins;
 
-        const periodReminders = filteredJobs.filter(j => j.reminder && j.reminder !== 'none');
+        const periodReminders = filteredJobs.filter(j => Helpers.resolveJobType(j) !== 'DESTAJO' && j.reminder && j.reminder !== 'none');
         const activeReminders = periodReminders.filter(j => !Helpers.isJobCompleted(j) && !j.notified);
         const firedReminders = periodReminders.filter(j => j.notified || (Array.isArray(j.notifiedKeys) && j.notifiedKeys.length > 0));
 
@@ -3529,7 +3541,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const box = document.getElementById('dash-upcoming-reminders');
         const now = new Date();
         const upcoming = State.jobs
-          .filter(j => !Helpers.isJobCompleted(j) && j.reminder && j.reminder !== 'none')
+          .filter(j => Helpers.resolveJobType(j) !== 'DESTAJO' && !Helpers.isJobCompleted(j) && j.reminder && j.reminder !== 'none')
           .map(j => {
             const [y, m, d] = j.date.split('-').map(Number);
             const [hh, mm] = j.startTime.split(':').map(Number);
@@ -3634,6 +3646,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       getCalendarEntries(dateStr) {
         const entries = [];
         State.jobs.forEach(job => {
+          // Destajo permanece en el historial, pero no ocupa espacio en el calendario.
+          if (Helpers.resolveJobType(job) === 'DESTAJO') return;
           if (job.date === dateStr) entries.push({
             ...job,
             status: job.originalCalendarStatus || job.status,
@@ -3678,11 +3692,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const isToday = dateStr === today;
 
           const dots = dayJobs.slice(0, 4).map(j => {
-            const isDone = Helpers.isJobCompleted(j);
             const isPaused = j.status === 'Pausada' || j.calendarStatus === 'Pausada';
+            const isDone = !isPaused && Helpers.isJobCompleted(j);
             const isHigh = j.priority === 'Alta' || j.priority === 'Urgente';
-            const color = isDone ? 'bg-emerald-500' : isPaused ? 'bg-amber-500' : isHigh ? 'bg-rose-500' : 'bg-amber-500';
-            return `<span class="cal-day-dot ${color}" title="${isDone ? 'Completada' : isPaused ? 'Pausada' : isHigh ? 'Prioridad alta' : 'Pendiente'}"></span>`;
+            const color = isPaused ? 'bg-amber-500' : isDone ? 'bg-emerald-500' : isHigh ? 'bg-rose-500' : 'bg-amber-500';
+            return `<span class="cal-day-dot ${color}" title="${isPaused ? 'Pausada' : isDone ? 'Completada' : isHigh ? 'Prioridad alta' : 'Pendiente'}"></span>`;
           }).join('');
 
           html += `
@@ -3796,15 +3810,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const jobType = Helpers.resolveJobType(job);
           const unitLabel = inst ? inst.unit : (job.unitName || 'Sin unidad');
           const addressLabel = inst && inst.address ? inst.address : '';
-          const isDone = Helpers.isJobCompleted(job) || job.calendarStatus === 'Completada' || job.status === 'Completada';
           const isPaused = job.status === 'Pausada' || job.calendarStatus === 'Pausada';
+          const isDone = !isPaused && (Helpers.isJobCompleted(job) || job.calendarStatus === 'Completada' || job.status === 'Completada');
           const isHigh = job.priority === 'Alta' || job.priority === 'Urgente';
 
           let palette = 'bg-amber-50 border-l-4 border-amber-500 text-amber-950 border border-amber-200';
-          if (isDone) {
-            palette = 'bg-emerald-50 border-l-4 border-emerald-500 text-emerald-950 border border-emerald-200';
-          } else if (isPaused) {
+          if (isPaused) {
             palette = 'bg-amber-50 border-l-4 border-amber-500 text-amber-950 border border-amber-300';
+          } else if (isDone) {
+            palette = 'bg-emerald-50 border-l-4 border-emerald-500 text-emerald-950 border border-emerald-200';
           } else if (isHigh) {
             palette = 'bg-rose-50 border-l-4 border-rose-500 text-rose-950 border border-rose-200';
           }
@@ -4652,7 +4666,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         if (status === 'Pausada') {
           payload.originalCalendarStatus = 'Pausada';
-          if (payload.calendarEntries.length) payload.calendarEntries[payload.calendarEntries.length - 1].calendarStatus = 'Pausada';
+          // Al corregir una tarea completada a pausada, ninguna cita debe conservar
+          // el estado verde obsoleto de Completada.
+          payload.calendarEntries.forEach(entry => { entry.calendarStatus = 'Pausada'; });
         }
         if (status === 'Completada') {
           payload.originalCalendarStatus = 'Completada';
@@ -4717,15 +4733,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         job.activeWorkStartedAt = null;
         job.status = 'Pausada';
         if (Array.isArray(job.calendarEntries) && job.calendarEntries.length) {
+          job.calendarEntries.forEach(entry => { entry.calendarStatus = 'Pausada'; });
           const lastEntry = job.calendarEntries[job.calendarEntries.length - 1];
-          lastEntry.calendarStatus = 'Pausada';
           const pausedDate = new Date(now);
           if (Helpers.toDateStr(pausedDate) === lastEntry.date) {
             lastEntry.endTime = `${String(pausedDate.getHours()).padStart(2, '0')}:${String(pausedDate.getMinutes()).padStart(2, '0')}`;
           }
-        } else {
-          job.originalCalendarStatus = 'Pausada';
         }
+        job.originalCalendarStatus = 'Pausada';
         job.pausedAt = now;
         job.pauseReason = reason;
         job.reminder = 'none';
@@ -6434,7 +6449,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         let changed = false;
 
         State.jobs.forEach(job => {
-          if (Helpers.isJobCompleted(job) || !job.reminder || job.reminder === 'none') return;
+          if (Helpers.resolveJobType(job) === 'DESTAJO' || Helpers.isJobCompleted(job) || !job.reminder || job.reminder === 'none') return;
           if (!Array.isArray(job.notifiedKeys)) job.notifiedKeys = [];
 
           const triggerTime = this.computeTriggerTime(job);
@@ -8225,7 +8240,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
         const reminders = [];
         (State.jobs || []).forEach(job => {
-          if (Helpers.isJobCompleted(job) || job.status === 'Pausada') return;
+          if (Helpers.resolveJobType(job) === 'DESTAJO' || Helpers.isJobCompleted(job) || job.status === 'Pausada') return;
           const main = jobReminder(job, 'job:' + job.id + ':main', job.date, job.startTime);
           if (main && main.fireAt >= now - 60) { main.timezone = timezone; reminders.push(main); }
           (job.calendarEntries || []).forEach((entry, index) => {
