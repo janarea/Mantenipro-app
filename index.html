@@ -3416,7 +3416,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const today = Helpers.relDate(0);
 
         const completedMonth = State.jobs.filter(j => Helpers.isJobCompleted(j) && j.date.startsWith(monthPrefix));
-        const pendingAll = State.jobs.filter(j => !Helpers.isJobCompleted(j));
+        const pendingAll = State.jobs.filter(j => j.status === 'Pendiente' || j.status === 'En curso');
         const highPriorityPending = pendingAll.filter(j => j.priority === 'Alta' || j.priority === 'Urgente');
         const lowStock = InventoryModule.getLowStockItems();
         const expSummary = ExpensesModule.getMonthlySummary(monthPrefix);
