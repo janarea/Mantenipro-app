@@ -459,7 +459,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         </div>
       </div>
 
-      <div id="dash-paused-alert" onclick="UI.navigate('calendar', 'Pausada')" class="hidden card p-4 border border-amber-300 bg-amber-50 cursor-pointer hover:bg-amber-100 transition-colors">
+      <div id="dash-paused-alert" onclick="JobsModule.showPausedTasks()" class="hidden card p-4 border border-amber-300 bg-amber-50 cursor-pointer hover:bg-amber-100 transition-colors">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl">Ⅱ</span>
@@ -3950,6 +3950,31 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         this.detailReturnContext = null;
         if (context?.installationId) InstallationsModule.openDetail(context.installationId);
       },
+      showPausedTasks() {
+        const paused = State.jobs.filter(job => job.status === 'Pausada')
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.startTime || '').localeCompare(String(a.startTime || '')));
+        document.getElementById('paused-jobs-modal')?.remove();
+        const overlay = document.createElement('div');
+        overlay.id = 'paused-jobs-modal';
+        overlay.className = 'modal-backdrop';
+        overlay.style.zIndex = '100050';
+        const rows = paused.map(job => {
+          const inst = State.installations.find(item => item.id === job.instId);
+          const unit = inst ? `${inst.unit} · ${inst.address}` : (job.unitName || 'Sin unidad');
+          const title = job.title || Helpers.resolveJobType(job) || 'Tarea';
+          return `<button type="button" data-job-id="${String(job.id).replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}" class="w-full text-left p-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-colors"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-bold text-sm text-slate-900">${String(title).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</p><p class="text-xs text-slate-700 mt-1">${String(unit).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</p><p class="text-[11px] text-slate-500 mt-1">${Helpers.formatDateShort(job.date)}${job.startTime ? ` · ${job.startTime}` : ''}</p>${job.pauseReason ? `<p class="text-[11px] text-amber-800 mt-1">${String(job.pauseReason).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</p>` : ''}</div><span class="text-xs font-bold text-amber-800 shrink-0">Ver tarea ›</span></div></button>`;
+        }).join('');
+        overlay.innerHTML = `<div class="modal-card p-4 sm:p-5 space-y-3" style="max-width:560px;max-height:88vh;overflow:auto"><div class="flex items-center justify-between gap-3"><div><h3 class="font-bold text-lg text-slate-900">Tareas pausadas</h3><p class="text-xs text-slate-500">${paused.length} ${paused.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} de reanudar</p></div><button type="button" data-close class="p-2 rounded-lg border text-slate-500">✕</button></div>${paused.length ? `<div class="space-y-2">${rows}</div>` : '<p class="text-sm text-slate-500 py-5 text-center">No hay tareas pausadas.</p>'}<div class="flex justify-end"><button type="button" data-close class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div></div>`;
+        document.body.appendChild(overlay);
+        overlay.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => overlay.remove()));
+        overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
+        overlay.querySelectorAll('[data-job-id]').forEach(button => button.addEventListener('click', () => {
+          const id = button.dataset.jobId;
+          overlay.remove();
+          this.openDetail(id);
+        }));
+      },
+
       openExpenseFromDetail(jobId, expenseId) {
         const job = State.jobs.find(item => item.id === jobId);
         if (!job || !expenseId) return;
