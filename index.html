@@ -6251,7 +6251,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       lastSWUpdateCheck: 0,
 
       init() {
-        this.registerServiceWorker();
+        // Comprueba inmediatamente si hay una versión nueva del Service Worker.
+        // updateViaCache:none evita reutilizar la copia HTTP almacenada del propio sw.js.
+        this.registerServiceWorker(true);
         this.installResumeHandlers();
         if ('serviceWorker' in navigator && !this.swMessageHandlerInstalled) {
           navigator.serviceWorker.addEventListener('message', (event) => {

@@ -1,4 +1,5 @@
-/* ManteniPro 2.5 · Service Worker + Firebase Cloud Messaging.
+/* ManteniPro 2.6.8 · Service Worker build 2.6.8-20261211-01.
+   Build marker updated to force browsers to install the refreshed worker.
    FCM background messages are data-only and displayed here to avoid duplicate notifications. */
 
 // Register the click handler before importing Firebase Messaging, as recommended by Firebase.
