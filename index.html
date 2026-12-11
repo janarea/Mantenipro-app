@@ -1858,10 +1858,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       normalizeStr(str) {
-        return (str || '')
+        return String(str ?? '')
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
-          .toLowerCase()
+          .toLocaleLowerCase('es')
           .replace(/\s+/g, ' ')
           .trim();
       },
@@ -6994,17 +6994,18 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       renderAdvanced() {
         const from = document.getElementById('adv-date-from')?.value || '';
         const to = document.getElementById('adv-date-to')?.value || '';
-        const search = (document.getElementById('adv-search')?.value || '').toLocaleLowerCase('es');
+        const search = Helpers.normalizeStr(document.getElementById('adv-search')?.value || '');
         const field = document.getElementById('adv-field')?.value || '';
         const value = document.getElementById('adv-value')?.value || '';
+        const normalizedValue = Helpers.normalizeStr(value);
         const dateKeys = ['Fecha', 'date', 'fecha'];
         const hasDateField = this.advancedRows.some(row => dateKeys.some(k => row[k]));
         this.advancedFiltered = this.advancedRows.filter(row => {
           const rowDate = String(dateKeys.map(k => row[k]).find(v => v) || '');
           if (hasDateField && from && (!rowDate || rowDate < from)) return false;
           if (hasDateField && to && (!rowDate || rowDate > to)) return false;
-          if (field && value && String(row[field] ?? '') !== value) return false;
-          if (search && !Object.values(row).some(v => String(v ?? '').toLocaleLowerCase('es').includes(search))) return false;
+          if (field && value && Helpers.normalizeStr(row[field] ?? '') !== normalizedValue) return false;
+          if (search && !Object.values(row).some(v => Helpers.normalizeStr(v ?? '').includes(search))) return false;
           return true;
         });
         const count = document.getElementById('adv-results-count');
