@@ -676,7 +676,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       </div>
 
       <!-- Calendario Mensual + Vista Día por Horas -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div id="calendar-main-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 card p-4 sm:p-5 self-start">
           <div class="flex items-center justify-between mb-4">
             <h2 id="cal-month-title" class="text-base font-bold text-slate-900 capitalize"></h2>
@@ -733,7 +733,20 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         </div>
       </div>
 
-      <div class="sr-only" aria-hidden="true"><span id="jobs-count-label">0</span><div id="jobs-cards-grid"></div></div>
+      <section id="jobs-list-view" class="hidden space-y-4">
+        <div class="card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 id="jobs-list-title" class="text-base sm:text-lg font-bold text-slate-900">Tareas</h2>
+              <p class="text-xs text-slate-500">Listado de tareas. Pulsa «Ver ficha» para consultar todos sus datos.</p>
+            </div>
+            <button type="button" onclick="UI.navigate('calendar')" class="self-start px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">← Volver al calendario</button>
+          </div>
+          <input id="jobs-search-input" type="search" oninput="JobsModule.render()" placeholder="Buscar por unidad, dirección, tarea, material o gasto…" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200">
+          <div class="flex items-center justify-between text-xs text-slate-500"><span>Resultados</span><strong id="jobs-count-label" class="text-slate-800">0</strong></div>
+          <div id="jobs-cards-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
     </section>
 
     <!-- 3. NOTAS -->
@@ -3979,6 +3992,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       setFilter(filter) {
         State.jobFilter = filter;
+        const listTitle = document.getElementById('jobs-list-title');
+        if (listTitle) listTitle.textContent = filter === 'Pausada' ? 'Tareas pausadas' : filter === 'Pendiente' ? 'Tareas pendientes y en curso' : filter === 'Completada' ? 'Tareas completadas' : 'Tareas';
         document.querySelectorAll('.jfilter-btn').forEach(btn => {
           btn.className = btn.dataset.jfilter === filter
             ? 'jfilter-btn px-3 py-1.6 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 whitespace-nowrap'
@@ -3992,7 +4007,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         let list = [...State.jobs];
 
         if (State.jobFilter === 'Completada') list = list.filter(j => Helpers.isJobCompleted(j));
-        else if (State.jobFilter === 'Pendiente') list = list.filter(j => j.status === 'Pendiente');
+        else if (State.jobFilter === 'Pendiente') list = list.filter(j => j.status === 'Pendiente' || j.status === 'En curso');
         else if (State.jobFilter === 'En curso') list = list.filter(j => j.status === 'En curso');
         else if (State.jobFilter === 'Pausada') list = list.filter(j => j.status === 'Pausada');
         else if (State.jobFilter === 'Alta') list = list.filter(j => j.priority === 'Alta' || j.priority === 'Urgente');
@@ -4074,9 +4089,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                     <button type="button" onclick="JobsModule.quickComplete('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Completar</button>
                   ` : `<span class="text-[11px] font-medium text-emerald-700">${job.stockDeducted ? 'Stock descontado' : 'Completada'}</span>`}
                 </div>
-                <button type="button" onclick="JobsModule.openModal('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200">
-                  Editar
-                </button>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="JobsModule.openDetail('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 border border-blue-200">Ver ficha</button>
+                  <button type="button" onclick="JobsModule.openModal('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200">Editar</button>
+                </div>
               </div>
             </div>
           `;
@@ -7769,9 +7785,18 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           AnalyticsModule.render();
         }
         if (tabName === 'calendar') {
-          if (jobFilter) JobsModule.setFilter(jobFilter);
-          CalendarModule.renderMonth();
-          CalendarModule.renderDayTimeline();
+          const calendarView = document.getElementById('calendar-main-view');
+          const jobsListView = document.getElementById('jobs-list-view');
+          if (jobFilter) {
+            if (calendarView) calendarView.classList.add('hidden');
+            if (jobsListView) jobsListView.classList.remove('hidden');
+            JobsModule.setFilter(jobFilter);
+          } else {
+            if (calendarView) calendarView.classList.remove('hidden');
+            if (jobsListView) jobsListView.classList.add('hidden');
+            CalendarModule.renderMonth();
+            CalendarModule.renderDayTimeline();
+          }
           JobsModule.render();
         }
         if (tabName === 'notes') NotesTasksModule.render();
