@@ -1,4 +1,4 @@
-/* ManteniPro 2.6.8 · búsqueda global sin diacríticos · Service Worker + Firebase Cloud Messaging.
+/* ManteniPro 2.5 · Service Worker + Firebase Cloud Messaging.
    FCM background messages are data-only and displayed here to avoid duplicate notifications. */
 
 // Register the click handler before importing Firebase Messaging, as recommended by Firebase.

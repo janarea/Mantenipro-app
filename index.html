@@ -1858,10 +1858,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       normalizeStr(str) {
-        return String(str ?? '')
+        return (str || '')
           .normalize('NFD')
-          .replace(/[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/g, '')
-          .toLocaleLowerCase('es')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
           .replace(/\s+/g, ' ')
           .trim();
       },
@@ -6792,7 +6792,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const marker=String(textValue||'').trim();
         const unitMatch = marker.match(/^MANTENIPRO:UNIT:(.+)$/i);
         if (unitMatch) {
-          const unit = State.installations.find(x => x.id === unitMatch[1] || Helpers.normalizeStr(x.unit) === Helpers.normalizeStr(unitMatch[1]));
+          const unit = State.installations.find(x => x.id === unitMatch[1] || String(x.unit||'').toLowerCase() === unitMatch[1].toLowerCase());
           if (unit) { this.status(`Instalación NFC: ${unit.unit}`); InstallationsModule.openDetail(unit.id); return; }
         }
         let matches=State.inventory.filter(x => (serial && String(x.nfcTagId||'')===serial) || (marker && (marker===`MANTENIPRO:${x.id}` || marker===`MANTENIPRO:PRODUCT:${x.id}` || marker===String(x.sku||'') || marker===String(x.barcode||''))));
@@ -6969,17 +6969,19 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       renderAdvanced() {
         const from = document.getElementById('adv-date-from')?.value || '';
         const to = document.getElementById('adv-date-to')?.value || '';
+        // Normalizar también los filtros avanzados: antes solo se pasaba a minúsculas,
+        // por lo que «Jose» no encontraba «José» en este buscador.
         const search = Helpers.normalizeStr(document.getElementById('adv-search')?.value || '');
         const field = document.getElementById('adv-field')?.value || '';
-        const value = document.getElementById('adv-value')?.value || '';
+        const value = Helpers.normalizeStr(document.getElementById('adv-value')?.value || '');
         const dateKeys = ['Fecha', 'date', 'fecha'];
         const hasDateField = this.advancedRows.some(row => dateKeys.some(k => row[k]));
         this.advancedFiltered = this.advancedRows.filter(row => {
           const rowDate = String(dateKeys.map(k => row[k]).find(v => v) || '');
           if (hasDateField && from && (!rowDate || rowDate < from)) return false;
           if (hasDateField && to && (!rowDate || rowDate > to)) return false;
-          if (field && value && Helpers.normalizeStr(row[field]) !== Helpers.normalizeStr(value)) return false;
-          if (search && !Helpers.matchesAllTokens(search, ...Object.values(row))) return false;
+          if (field && value && Helpers.normalizeStr(String(row[field] ?? '')) !== value) return false;
+          if (search && !Object.values(row).some(v => Helpers.normalizeStr(String(v ?? '')).includes(search))) return false;
           return true;
         });
         const count = document.getElementById('adv-results-count');
