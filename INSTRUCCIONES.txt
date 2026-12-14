@@ -1,0 +1,14 @@
+MANTENIPRO 2.7.0 — VERSIÓN DEFINITIVA
+
+ARCHIVOS DE LA APLICACIÓN
+- index.html: aplicación ManteniPro 2.7.0.
+- sw.js: Service Worker para notificaciones del sistema y recepción Push.
+- version.json: versión publicada para comprobar actualizaciones.
+
+INSTALACIÓN / ACTUALIZACIÓN
+1. Coloca los tres archivos juntos en la misma carpeta publicada de la aplicación.
+2. Sustituye los archivos anteriores y conserva la misma ubicación de publicación.
+3. Recarga ManteniPro en el navegador. Si estaba instalada, puede ser necesario cerrar y volver a abrirla para que se actualice el Service Worker.
+
+No se incluye worker.js ni migrate_push.sql: el backend de Cloudflare y la base D1
+son servicios separados y no han requerido cambios para esta versión.

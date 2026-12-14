@@ -1,7 +1,7 @@
-/* ManteniPro 2.5 · Service Worker + Firebase Cloud Messaging.
-   FCM background messages are data-only and displayed here to avoid duplicate notifications. */
+/* ManteniPro 2.7.0 · Service Worker y Firebase Cloud Messaging.
+   Los mensajes FCM de datos se muestran aquí para evitar notificaciones duplicadas. */
 
-// Register the click handler before importing Firebase Messaging, as recommended by Firebase.
+// Registrar el evento de clic antes de importar Firebase Messaging.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const data = event.notification.data || {};
@@ -45,11 +45,7 @@ messaging.onBackgroundMessage(payload => {
     tag: String(data.tag || 'mantenipro-push'),
     renotify: true,
     timestamp: Date.now(),
-    data: {
-      url: data.url || './',
-      jobId: data.jobId || null,
-      taskId: data.taskId || null
-    },
+    data: { url: data.url || './', jobId: data.jobId || null, taskId: data.taskId || null },
     vibrate: [180, 80, 180]
   });
 });

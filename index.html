@@ -13,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.6.8 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
+  <title>ManteniPro 2.7.0 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -517,31 +517,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           </div>
         </div>
 
-        <!-- Configuración de Jornada para Cálculo Automático de Desplazamiento -->
-        <div class="p-3.5 rounded-xl bg-teal-50/55 border border-teal-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" onclick="AnalyticsModule.openPastWorkdayEditor()" title="Corregir horario de un día anterior" aria-label="Corregir horario de un día anterior" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-teal-300 bg-white text-teal-800 hover:bg-teal-100 shadow-sm" style="flex:0 0 auto"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
-              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded border bg-teal-50 text-teal-800 border-teal-200">Desplazamiento automático</span>
-              <span class="text-xs font-bold text-slate-900">Franja de jornada laboral para huecos entre intervenciones</span>
-            </div>
-            <p class="text-[11px] text-slate-600">
-              Calcula el tiempo entre intervenciones consecutivas del mismo día dentro de la jornada configurada, sin contar noches ni horas fuera de jornada. Al cambiar el horario se aplica desde hoy: los días anteriores conservan el suyo.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <label class="inline-flex items-center gap-1.6 text-xs font-semibold text-slate-700">
-              <span>Inicio jornada:</span>
-              <input type="time" id="analytics-work-start" onchange="AnalyticsModule.onWorkHoursChange()" class="px-2.5 py-1.6 text-xs bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:border-teal-600">
-            </label>
-            <label class="inline-flex items-center gap-1.6 text-xs font-semibold text-slate-700">
-              <span>Fin jornada:</span>
-              <input type="time" id="analytics-work-end" onchange="AnalyticsModule.onWorkHoursChange()" class="px-2.5 py-1.6 text-xs bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:border-teal-600">
-            </label>
-          </div>
-        </div>
-
         <!-- Contadores de Tiempo, Desplazamiento, Avisos y Gastos del Filtro -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
@@ -697,6 +672,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Pendiente / En curso</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Prioridad Alta</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-500"></span> Desplazamiento</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-600"></span> Turno mañana</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500"></span> Turno tarde</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-600"></span> Tarde + disponibilidad</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-600"></span> Tarde + retén</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-600"></span> Turno partido</span>
           </div>
         </div>
 
@@ -712,6 +692,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                 <button type="button" id="cal-zoom-label" onclick="CalendarModule.zoomAuto()" title="Espaciado automático" class="min-w-[3.25rem] px-2 text-[11px] font-bold text-blue-700 bg-blue-50 border-x border-slate-200">Auto</button>
                 <button type="button" onclick="CalendarModule.zoomIn()" aria-label="Acercar" class="w-8 text-sm font-bold text-slate-700 hover:bg-slate-100">+</button>
               </div>
+              <button type="button" onclick="TurnosModule.editDaySchedule(State.selectedDate)" class="text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.6 rounded-lg">Editar horario del turno</button>
+              <button id="cal-reset-turn-schedule" type="button" onclick="TurnosModule.resetDaySchedule(State.selectedDate)" class="hidden text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border px-2 py-1.6 rounded-lg">Restablecer</button>
+              <button type="button" onclick="TurnosModule.addCompensatedUsage(State.selectedDate)" class="text-xs font-semibold text-teal-800 bg-teal-100 hover:bg-teal-200 border border-teal-200 px-3 py-1.6 rounded-lg">+ Horas compensables</button>
+              <button type="button" onclick="TurnosModule.addBridgeDay(State.selectedDate)" class="text-xs font-semibold text-indigo-800 bg-indigo-100 hover:bg-indigo-200 border border-indigo-200 px-3 py-1.6 rounded-lg">+ Día puente</button>
               <button type="button" onclick="JobsModule.openModal(null, State.selectedDate)" class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.6 rounded-lg">
                 + Añadir en este día
               </button>
@@ -927,6 +911,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <button type="button" onclick="ExpensesModule.setTypeFilter('COMPRA PEQUENO MATERIAL')" data-efilter="COMPRA PEQUENO MATERIAL" class="efilter-btn px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">Pequeño Material</button>
           <button type="button" onclick="ExpensesModule.setTypeFilter('SALIDAS')" data-efilter="SALIDAS" class="efilter-btn px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">Salidas</button>
           <button type="button" onclick="ExpensesModule.setTypeFilter('OTROS')" data-efilter="OTROS" class="efilter-btn px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">Otros</button>
+          <button type="button" onclick="ExpensesModule.setTypeFilter('GUARDIAS')" data-efilter="GUARDIAS" class="efilter-btn px-3 py-1.6 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap">Guardias</button>
         </div>
       </div>
 
@@ -1367,12 +1352,44 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <button type="button" onclick="SettingsModule.requestGeolocation()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Permiso de geolocalización</strong><span class="text-xs text-slate-500">Comprobar y solicitar acceso a la ubicación</span></button>
         <button type="button" onclick="SettingsModule.close();InstallationsModule.openGlobalFieldModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Campos técnicos de instalaciones</strong><span class="text-xs text-slate-500">Crear, editar, ordenar y configurar campos y secciones</span></button>
         <button type="button" onclick="SettingsModule.close();InventoryModule.openCategoryModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Categorías del almacén</strong><span class="text-xs text-slate-500">Crear y renombrar categorías sin perder productos asociados</span></button>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de gastos</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-expense-retention" onchange="SettingsModule.setRetention(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Se elimina la imagen al caducar; el registro del gasto se conserva.</p></div>
+        <section class="p-3 rounded-xl border border-blue-200 bg-blue-50/40 space-y-3">
+          <div><strong class="block text-sm">Resumen anual</strong><p class="text-[11px] text-slate-600 mt-1">Vista general del cómputo y de los saldos. Selecciona un año para consultar los datos.</p></div>
+          <div class="flex items-center justify-between gap-2"><label class="text-xs font-semibold" for="turn-summary-year">Año</label><select id="turn-summary-year" onchange="TurnosModule.renderSummary()" class="border rounded-lg p-1.5 text-xs"></select></div>
+          <div id="turn-summary" class="grid grid-cols-2 gap-2 text-xs"></div>
+          <details class="rounded-xl border border-blue-200 bg-white/70"><summary class="cursor-pointer select-none p-3 text-sm font-semibold">Vacaciones</summary><div class="p-3 pt-0 space-y-3">
+            <label class="block text-xs font-semibold">Días de vacaciones anuales<input id="turn-vacation-days" type="number" min="0" max="60" value="25" class="mt-1 w-full border rounded-lg p-2 text-sm" onchange="TurnosModule.saveConfig()"></label>
+            <p class="text-[10px] text-slate-500">Indica aquí los periodos de vacaciones. Se descuentan del cómputo según el horario real que tengas asignado en cada fecha.</p>
+            <div class="grid grid-cols-2 gap-2"><label class="text-xs">Primer día<input id="turn-vac-from" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><label class="text-xs">Último día<input id="turn-vac-to" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label></div>
+            <button type="button" onclick="TurnosModule.addVacation()" class="w-full rounded-lg bg-amber-500 text-white text-sm font-semibold p-2">Añadir vacaciones</button><div id="turn-vacation-list" class="space-y-1"></div>
+          </div></details>
+          <details class="rounded-xl border border-blue-200 bg-white/70"><summary class="cursor-pointer select-none p-3 text-sm font-semibold">Puentes</summary><div class="p-3 pt-0 space-y-2">
+            <p class="text-[10px] text-slate-500">Los días puente se cargan manualmente desde el día seleccionado en el calendario. Se aplicará el horario del turno de ese día, incluidos los turnos partidos.</p>
+            <button type="button" onclick="TurnosModule.addBridgeDay(State.selectedDate)" class="w-full rounded-lg bg-indigo-700 text-white p-2 text-xs font-semibold">Asignar día puente al día seleccionado</button><div id="turn-bridge-list" class="space-y-1"></div>
+          </div></details>
+          <details class="rounded-xl border border-blue-200 bg-white/70"><summary class="cursor-pointer select-none p-3 text-sm font-semibold">Guardias</summary><div class="p-3 pt-0 space-y-3">
+            <div class="space-y-2"><strong class="text-xs">Guardias</strong><p class="text-[10px] text-slate-500">Las tareas realizadas durante cualquier guardia no computan como horas trabajadas ni como horas de tareas. La guardia compens genera saldo de horas; la guardia de festivo no.</p>
+              <label class="block text-xs">Tipo de guardia<select id="turn-guard-kind" onchange="TurnosModule.toggleGuardFields()" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="compensada">Guardia compens</option><option value="festivo">Guardia festivo</option></select></label>
+              <div class="grid grid-cols-2 gap-2"><label class="text-xs">Fecha<input id="turn-guard-date" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><label class="text-xs">Importe (€)<input id="turn-guard-amount" type="number" min="0" step="0.01" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><label id="turn-guard-hours-wrap" class="text-xs col-span-2">Horas a compensar<input id="turn-guard-hours" type="number" min="0" step="0.25" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><label class="text-xs">Inicio de guardia<input id="turn-guard-start" type="time" class="mt-1 w-full border rounded-lg p-2 text-sm" required></label><label class="text-xs">Fin de guardia<input id="turn-guard-end" type="time" class="mt-1 w-full border rounded-lg p-2 text-sm" required></label></div>
+              <button type="button" onclick="TurnosModule.addCompensatedGuard()" class="w-full rounded-lg border p-2 text-xs font-semibold">Añadir guardia</button><div id="turn-guard-list" class="space-y-1"></div>
+            </div>
+            <div class="border-t pt-3 space-y-2"><strong class="text-xs">Disfrutar horas compensables</strong><p class="text-[10px] text-slate-500">Selecciona el día en el calendario. Indicarás las horas y la hora de inicio; la hora de fin se calculará automáticamente según la duración.</p><button type="button" onclick="TurnosModule.addCompensatedUsage(State.selectedDate)" class="w-full rounded-lg bg-teal-700 text-white p-2 text-xs font-semibold">Asignar horas compensables al día seleccionado</button><div id="turn-balance-list" class="space-y-1"></div></div>
+          </div></details>
+          <details class="rounded-xl border border-blue-200 bg-white/70"><summary class="cursor-pointer select-none p-3 text-sm font-semibold">Turnos y horarios</summary><div class="p-3 pt-0 space-y-3">
+            <p class="text-[10px] text-slate-500">Configura los horarios y asigna turnos por periodos y días de la semana. La disponibilidad y el retén no añaden horas: solo cuentan las horas ordinarias del turno.</p>
+            <label class="block text-xs font-semibold">Objetivo anual (horas)<input id="turn-target-hours" type="number" min="1" max="3000" value="1713" class="mt-1 w-full border rounded-lg p-2 text-sm" onchange="TurnosModule.saveConfig()"></label>
+            <div class="space-y-2"><strong class="text-xs">Horario de cada tipo de turno</strong><p class="text-[10px] text-slate-500">Los horarios se mostrarán en el cronograma diario y se usarán en el cómputo anual. Puedes definir horarios especiales para sábados, domingos y festivos.</p><div id="turn-template-fields" class="space-y-2"></div>
+              <div class="border rounded-lg bg-white p-2 space-y-2"><label class="flex items-center gap-2 text-xs font-semibold"><input id="turn-split-enabled" type="checkbox" onchange="TurnosModule.toggleSplitShift(this.checked)"> Activar y permitir asignar turno partido</label><div id="turn-split-fields" class="hidden space-y-2"><p class="text-[10px] text-slate-500">El turno partido tiene dos tramos independientes.</p><div class="grid grid-cols-[1fr_auto_auto] items-center gap-2"><span class="text-[11px] font-medium">Primer tramo</span><input aria-label="Inicio primer tramo" type="time" data-turn-split="start1" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin primer tramo" type="time" data-turn-split="end1" class="w-[6.2rem] border rounded p-1.5 text-xs"></div><div class="grid grid-cols-[1fr_auto_auto] items-center gap-2"><span class="text-[11px] font-medium">Segundo tramo</span><input aria-label="Inicio segundo tramo" type="time" data-turn-split="start2" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin segundo tramo" type="time" data-turn-split="end2" class="w-[6.2rem] border rounded p-1.5 text-xs"></div><p class="text-[10px] text-slate-500 pt-1">Sábados, domingos y festivos (vacío = mismo horario que entre semana):</p><div class="grid grid-cols-[1fr_auto_auto] items-center gap-2"><span class="text-[11px] font-medium">Primer tramo</span><input aria-label="Inicio primer tramo fin de semana" type="time" data-turn-split-special="start1" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin primer tramo fin de semana" type="time" data-turn-split-special="end1" class="w-[6.2rem] border rounded p-1.5 text-xs"></div><div class="grid grid-cols-[1fr_auto_auto] items-center gap-2"><span class="text-[11px] font-medium">Segundo tramo</span><input aria-label="Inicio segundo tramo fin de semana" type="time" data-turn-split-special="start2" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin segundo tramo fin de semana" type="time" data-turn-split-special="end2" class="w-[6.2rem] border rounded p-1.5 text-xs"></div></div></div>
+            </div>
+            <div class="border-t pt-3 space-y-2"><strong class="text-xs">Asignar turnos al calendario</strong><div class="grid grid-cols-2 gap-2"><label class="text-xs">Primer día<input id="turn-assign-from" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><label class="text-xs">Último día<input id="turn-assign-to" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label></div><label class="block text-xs">Tipo de turno<select id="turn-assign-type" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="morning">Mañana</option><option value="afternoon">Tarde</option><option value="afternoon_availability">Tarde + disponibilidad</option><option value="afternoon_oncall">Tarde + retén</option><option value="split" id="turn-split-option" disabled>Turno partido (activar primero)</option></select></label><div class="grid grid-cols-2 gap-2"><label class="text-xs">Se repite<select id="turn-assign-repeat" onchange="TurnosModule.toggleRepeatFields()" class="mt-1 w-full border rounded-lg p-2 text-sm"><option value="none">No se repite</option><option value="weekly">Cada semana</option><option value="biweekly">Cada 2 semanas</option><option value="custom">Cada N semanas</option><option value="monthly">Cada mes</option></select></label><label id="turn-assign-interval-wrap" class="text-xs hidden">N semanas<input id="turn-assign-interval" type="number" min="1" max="52" value="12" class="mt-1 w-full border rounded-lg p-2 text-sm"></label></div><label id="turn-assign-until-wrap" class="block text-xs hidden">Repetir hasta<input id="turn-assign-until" type="date" class="mt-1 w-full border rounded-lg p-2 text-sm"></label><p class="text-[10px] text-slate-500">Elige el primer y último día del bloque. Puedes repetirlo semanalmente o por intervalos.</p><button type="button" onclick="TurnosModule.addAssignment()" class="w-full px-3 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold">Añadir asignación</button><div id="turn-assignment-list" class="space-y-1"></div></div>
+          </div></details>
+          <details class="rounded-xl border border-blue-200 bg-white/70"><summary class="cursor-pointer select-none p-3 text-sm font-semibold">Festivos</summary><div class="p-3 pt-0 space-y-2"><p class="text-[10px] text-slate-500">Carga manualmente los festivos nacionales, autonómicos y locales. Puedes forzar el turno si excepcionalmente trabajas ese día.</p><div class="grid grid-cols-2 gap-2"><input id="turn-holiday-date" type="date" class="min-w-0 border rounded-lg p-2 text-sm"><input id="turn-holiday-name" type="text" placeholder="Nombre del festivo" class="min-w-0 border rounded-lg p-2 text-sm"></div><label class="flex items-start gap-2 text-[11px] text-slate-700"><input id="turn-holiday-force" type="checkbox" class="mt-0.5"><span>Forzar turno este día</span></label><button type="button" onclick="TurnosModule.addHoliday()" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Añadir festivo</button><div id="turn-holiday-list" class="space-y-1"></div></div></details>
+        </section>
+                <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de gastos</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-expense-retention" onchange="SettingsModule.setRetention(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Se elimina la imagen al caducar; el registro del gasto se conserva.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Conservación de fotografías de tareas</strong><label class="block text-xs text-slate-600 mt-2">Plazo de conservación</label><select id="settings-job-retention" onchange="TaskPhotoRetention.set(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="none">Sin caducidad</option><option value="1">1 mes</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="24">24 meses</option></select><p class="text-[10px] text-slate-500 mt-1">Al caducar se borran las fotos del dispositivo y de Drive; la tarea y sus datos permanecen.</p></div>
         <div class="p-3 rounded-xl border"><strong class="block text-sm">Apariencia</strong><label class="block text-xs text-slate-600 mt-2">Tema de la aplicación</label><select id="settings-theme-pref" onchange="SettingsModule.saveTheme(this.value)" class="w-full mt-1 border rounded-lg p-2 text-sm"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Cámara</strong><label class="block text-xs text-slate-600" for="settings-camera-pref">Cámara del dispositivo</label><select id="settings-camera-pref" onchange="SettingsModule.saveCamera(this.value)" class="w-full border rounded-lg p-2 text-sm"><option value="">Cargando cámaras disponibles…</option></select><button type="button" onclick="SettingsModule.loadCameras(true)" class="w-full px-3 py-2 rounded-lg border text-xs font-semibold">Actualizar cámaras disponibles</button><p id="settings-camera-status" class="text-[10px] text-slate-500">Se mostrarán todas las cámaras que Android y el navegador permitan utilizar, incluidas las lentes adicionales si están expuestas.</p></div>
         <div class="p-3 rounded-xl border space-y-2"><strong class="block text-sm">Lector NFC</strong><div class="flex items-center justify-between gap-2"><span id="settings-nfc-state" class="text-xs text-slate-600">NFC desactivado</span><button type="button" id="settings-nfc-toggle" onclick="NFCModule.toggleFromSettings()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Activar NFC</button></div><p id="settings-nfc-status" class="text-[10px] text-slate-500">El estado elegido se conserva al cerrar y volver a abrir ManteniPro. El navegador puede requerir una interacción para reanudar el lector.</p></div>
-        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.6.8</span></div>
+        <div class="p-3 rounded-xl border"><strong class="block text-sm">Versión</strong><span class="text-xs text-slate-600">ManteniPro 2.7.0</span></div>
       </div>
       <div class="flex justify-end"><button type="button" onclick="SettingsModule.close()" class="px-4 py-2 rounded-lg border text-sm">Cerrar</button></div>
     </div>
@@ -1452,6 +1469,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
               <option value="COMPRA PEQUENO MATERIAL">COMPRA PEQUENO MATERIAL</option>
               <option value="SALIDAS">SALIDAS</option>
               <option value="OTROS">OTROS</option>
+              <option value="GUARDIAS">GUARDIAS</option>
             </select>
           </div>
           <div class="min-w-0">
@@ -1499,7 +1517,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <div id="backup-modal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm p-5 space-y-4 animate-fade">
       <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 shrink-0">
-        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.6.8</p></div>
+        <div class="min-w-0"><h3 class="font-bold text-slate-900 text-base truncate">Copias de Seguridad, Datos e Instalación</h3><p id="backup-version-label" style="font-size:11px;font-weight:700;color:#2563eb;margin-top:3px">Versión 2.7.0</p></div>
         <button type="button" onclick="Backup.closeModal()" class="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
       </div>
 
@@ -1686,7 +1704,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   <script>
     const INTERVENTION_TYPES = ['AVERIA', 'REPARACION', 'MANTENIMIENTO', 'OCA', 'OTROS', 'DESTAJO'];
     const ANALYTICS_TIME_CATEGORIES = ['AVERIA', 'REPARACION', 'MANTENIMIENTO', 'OCA', 'OTROS', 'DESPLAZAMIENTO'];
-    const EXPENSE_TYPES = ['APARCAMIENTO', 'COMPRA PEQUENO MATERIAL', 'SALIDAS', 'OTROS'];
+    const EXPENSE_TYPES = ['APARCAMIENTO', 'COMPRA PEQUENO MATERIAL', 'SALIDAS', 'OTROS', 'GUARDIAS'];
 
     const INTERVENTION_META = {
       'AVERIA': {
@@ -1746,6 +1764,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         label: 'Otros',
         badgeClass: 'bg-slate-100 text-slate-800 border-slate-200',
         barClass: 'bg-indigo-600'
+      },
+      'GUARDIAS': {
+        label: 'Guardias',
+        badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
+        barClass: 'bg-teal-600'
       }
     };
 
@@ -1759,7 +1782,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         monthValue: '',
         workdayStart: '08:00',
         workdayEnd: '20:00',
-        workdayHistory: []
+        workdayHistory: [],
+        travelOverrides: {}
       },
       jobFilter: 'all',
       expenseTypeFilter: 'all',
@@ -1781,7 +1805,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       expenses: [],
       expensePhotoRetentionMonths: 'none',
       jobPhotoRetentionMonths: 'none',
-      notifications: []
+      notifications: [],
+      turnConfig: null
     };
 
     const Helpers = {
@@ -1909,6 +1934,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (norm.includes('aparcamiento') || norm.includes('parking')) return 'APARCAMIENTO';
         if (norm.includes('pequeno') || norm.includes('material') || norm.includes('compra')) return 'COMPRA PEQUENO MATERIAL';
         if (norm.includes('salida') || norm.includes('desplazamiento') || norm.includes('dieta')) return 'SALIDAS';
+        if (norm.includes('guardia')) return 'GUARDIAS';
         const upper = (val || '').trim().toUpperCase();
         if (EXPENSE_TYPES.includes(upper)) return upper;
         return 'OTROS';
@@ -2166,6 +2192,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             State.jobPhotoRetentionMonths = ['1','3','6','12','24'].includes(String(data.jobPhotoRetentionMonths)) ? String(data.jobPhotoRetentionMonths) : 'none';
             State.expenses.forEach(ex => { if (ex.receiptImage && !ex.receiptPhotoCreatedAt) ex.receiptPhotoCreatedAt = ex.date ? new Date(ex.date + 'T12:00:00').getTime() : Date.now(); });
             State.notifications = Array.isArray(data.notifications) ? data.notifications : [];
+            State.turnConfig = data.turnConfig && typeof data.turnConfig === 'object' ? data.turnConfig : null;
             State.orderQuantities = data.orderQuantities || {};
             State.soundEnabled = data.soundEnabled !== false;
             if (data.analytics) {
@@ -2217,6 +2244,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           expensePhotoRetentionMonths: State.expensePhotoRetentionMonths || 'none',
           jobPhotoRetentionMonths: State.jobPhotoRetentionMonths || 'none',
           notifications: State.notifications,
+          turnConfig: State.turnConfig,
           orderQuantities: State.orderQuantities,
           soundEnabled: State.soundEnabled,
           analytics: State.analytics
@@ -2436,128 +2464,100 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       computeTravelSegments(startDateStr, endDateStr, instFilter = 'all') {
-        // Cada tramo de reanudación cuenta como una cita independiente para ordenar
-        // todas las actividades de la jornada y calcular también el trayecto posterior.
+        // Los desplazamientos se limitan a los tramos horarios del turno realmente asignado.
+        // En turnos partidos se procesan ambos tramos por separado: nunca se usa la pausa.
         const jobsInRange = State.jobs.filter(job => Helpers.resolveJobType(job) !== 'DESTAJO').flatMap(job => {
           const items = [{ ...job, _calendarEntry: false }];
           (Array.isArray(job.calendarEntries) ? job.calendarEntries : []).forEach((entry, index) => {
             items.push({ ...job, ...entry, _calendarEntry: true, _entryIndex: index });
           });
           return items;
-        }).filter(j => j.date >= startDateStr && j.date <= endDateStr && Helpers.resolveJobType(j) !== 'RECORDATORIO');
+        }).filter(j => j.date >= startDateStr && j.date <= endDateStr && Helpers.resolveJobType(j) !== 'RECORDATORIO' && !TurnosModule.excludesTaskHours(j.date));
         const byDate = new Map();
-
         jobsInRange.forEach(j => {
           const sMins = Helpers.timeToMinutes(j.startTime);
           if (sMins === null) return;
-          const durMins = Helpers.calcDurationMinutes(j.startTime, j.endTime);
           const eMinsRaw = Helpers.timeToMinutes(j.endTime);
           const eMins = (eMinsRaw !== null && eMinsRaw > sMins) ? eMinsRaw : sMins;
-
           if (!byDate.has(j.date)) byDate.set(j.date, []);
-          byDate.get(j.date).push({
-            job: j,
-            startMins: sMins,
-            endMins: eMins,
-            durMins
-          });
+          byDate.get(j.date).push({ job: j, startMins: sMins, endMins: eMins });
         });
 
         const segments = [];
-
         byDate.forEach((dayJobs, dateStr) => {
-          const { startMins: workStart, endMins: workEnd } = this.getWorkdayBounds(dateStr);
+          const turnType = (typeof TurnosModule !== 'undefined') ? TurnosModule.getTurn(dateStr) : null;
+          if (!turnType) return; // Sin turno asignado o festivo no laborable: no se calcula desplazamiento.
+          const windows = TurnosModule.schedule(turnType, dateStr).map(part => ({
+            start: Helpers.timeToMinutes(part.start), end: Helpers.timeToMinutes(part.end)
+          })).filter(w => w.start !== null && w.end !== null && w.end > w.start).sort((a,b) => a.start-b.start);
+          if (!windows.length) return;
           dayJobs.sort((a, b) => a.startMins - b.startMins || a.endMins - b.endMins);
-
-          for (let i = 0; i < dayJobs.length - 1; i++) {
-            const curr = dayJobs[i];
-            const next = dayJobs[i + 1];
-
-            if (instFilter && instFilter !== 'all') {
-              const currMatches = this.jobMatchesInstallation(curr.job, instFilter);
-              const nextMatches = this.jobMatchesInstallation(next.job, instFilter);
-              if (!currMatches && !nextMatches) continue;
-            }
-
-            const gapStart = Math.max(curr.endMins, workStart);
-            const gapEnd = Math.min(next.startMins, workEnd);
-            const gapMins = gapEnd - gapStart;
-
-            if (gapMins > 0 && gapMins <= this.MAX_TRAVEL_GAP_MINUTES) {
-              const instDest = State.installations.find(inst => inst.id === next.job.instId);
-              const instOrig = State.installations.find(inst => inst.id === curr.job.instId);
-              const destUnit = instDest ? instDest.unit : (next.job.unitName || 'Unidad');
-              const origUnit = instOrig ? instOrig.unit : (curr.job.unitName || 'Unidad');
-
-              segments.push({
-                date: dateStr,
-                minutes: gapMins,
-                startMins: gapStart,
-                endMins: gapEnd,
-                fromUnit: origUnit,
-                toUnit: destUnit,
-                fromInstId: curr.job.instId || null,
-                toInstId: next.job.instId || null,
-                fromTime: Helpers.minutesToTime(gapStart),
-                toTime: Helpers.minutesToTime(gapEnd)
-              });
-            }
-          }
-
-          // --- Tramos de los extremos de la jornada (solo si hay tiempo libre) ---
-          const unitOfJob = (job) => {
+          const unitOfJob = job => {
             const inst = State.installations.find(i => i.id === job.instId);
             return inst ? inst.unit : (job.unitName || 'Unidad');
           };
-          const passesFilter = (job) =>
-            !instFilter || instFilter === 'all' || this.jobMatchesInstallation(job, instFilter);
-
-          // Inicio de jornada -> primera intervención
-          const firstEntry = dayJobs[0];
-          if (passesFilter(firstEntry.job)) {
-            const gapStart = workStart;
-            const gapEnd = Math.min(firstEntry.startMins, workEnd);
-            const gapMins = gapEnd - gapStart;
-            if (gapMins > 0 && gapMins <= this.MAX_TRAVEL_GAP_MINUTES) {
-              segments.push({
-                date: dateStr,
-                minutes: gapMins,
-                startMins: gapStart,
-                endMins: gapEnd,
-                fromUnit: 'Inicio de jornada',
-                toUnit: unitOfJob(firstEntry.job),
-                fromInstId: null,
-                toInstId: firstEntry.job.instId || null,
-                fromTime: Helpers.minutesToTime(gapStart),
-                toTime: Helpers.minutesToTime(gapEnd)
+          const passesFilter = job => !instFilter || instFilter === 'all' || this.jobMatchesInstallation(job, instFilter);
+          const addWithinWindows = (gapStart, gapEnd, fromUnit, toUnit, fromInstId, toInstId) => {
+            if (gapEnd <= gapStart) return;
+            windows.forEach(w => {
+              const a = Math.max(gapStart, w.start), b = Math.min(gapEnd, w.end), mins = b-a;
+              if (mins > 0 && mins <= this.MAX_TRAVEL_GAP_MINUTES) segments.push({
+                date: dateStr, minutes: mins, startMins: a, endMins: b,
+                fromUnit, toUnit, fromInstId: fromInstId || null, toInstId: toInstId || null,
+                fromTime: Helpers.minutesToTime(a), toTime: Helpers.minutesToTime(b)
               });
-            }
+            });
+          };
+
+          for (let i=0; i<dayJobs.length-1; i++) {
+            const curr=dayJobs[i], next=dayJobs[i+1];
+            if (instFilter && instFilter !== 'all' && !this.jobMatchesInstallation(curr.job, instFilter) && !this.jobMatchesInstallation(next.job, instFilter)) continue;
+            addWithinWindows(curr.endMins, next.startMins, unitOfJob(curr.job), unitOfJob(next.job), curr.job.instId, next.job.instId);
           }
-
-          // Última intervención -> fin de jornada
-          const lastEntry = dayJobs.reduce((a, b) => (b.endMins > a.endMins ? b : a), dayJobs[0]);
-          if (passesFilter(lastEntry.job)) {
-            const gapStart = Math.max(lastEntry.endMins, workStart);
-            const gapEnd = workEnd;
-            const gapMins = gapEnd - gapStart;
-            if (gapMins > 0 && gapMins <= this.MAX_TRAVEL_GAP_MINUTES) {
-              segments.push({
-                date: dateStr,
-                minutes: gapMins,
-                startMins: gapStart,
-                endMins: gapEnd,
-                fromUnit: unitOfJob(lastEntry.job),
-                toUnit: 'Fin de jornada',
-                fromInstId: lastEntry.job.instId || null,
-                toInstId: null,
-                fromTime: Helpers.minutesToTime(gapStart),
-                toTime: Helpers.minutesToTime(gapEnd)
-              });
-            }
+          const first=dayJobs[0], last=dayJobs.reduce((a,b)=>b.endMins>a.endMins?b:a,dayJobs[0]);
+          if (passesFilter(first.job)) {
+            const firstWindow = windows.find(w => first.startMins >= w.start && first.startMins <= w.end);
+            if (firstWindow) addWithinWindows(firstWindow.start, first.startMins, 'Inicio de jornada', unitOfJob(first.job), null, first.job.instId);
+          }
+          if (passesFilter(last.job)) {
+            const lastWindow = [...windows].reverse().find(w => last.endMins >= w.start && last.endMins <= w.end);
+            if (lastWindow) addWithinWindows(last.endMins, lastWindow.end, unitOfJob(last.job), 'Fin de jornada', last.job.instId, null);
           }
         });
 
-        return segments;
+        // Identificador estable para conservar las correcciones manuales de cada tramo.
+        const occurrences = new Map();
+        segments.forEach(seg => {
+          const base = [seg.date, seg.fromInstId || 'inicio', seg.toInstId || 'fin', seg.fromUnit, seg.toUnit].join('|');
+          const n = occurrences.get(base) || 0; occurrences.set(base, n+1);
+          seg.editKey = `${base}|${n}`;
+          const saved = State.analytics.travelOverrides && State.analytics.travelOverrides[seg.editKey];
+          if (saved && Helpers.timeToMinutes(saved.start) !== null && Helpers.timeToMinutes(saved.end) > Helpers.timeToMinutes(saved.start)) {
+            seg.startMins=Helpers.timeToMinutes(saved.start); seg.endMins=Helpers.timeToMinutes(saved.end);
+            seg.fromTime=saved.start; seg.toTime=saved.end; seg.minutes=seg.endMins-seg.startMins;
+          }
+        });
+        return segments.sort((a,b)=>a.date.localeCompare(b.date)||a.startMins-b.startMins);
+      },
+
+      editTravelSegment(editKey) {
+        const saved = State.analytics.travelOverrides || (State.analytics.travelOverrides = {});
+        const current = saved[editKey];
+        const parts = editKey.split('|');
+        const date = parts[0];
+        const all = this.computeTravelSegments(date, date, 'all');
+        const seg = all.find(x => x.editKey === editKey);
+        if (!seg) { Helpers.toast('No se encuentra el desplazamiento para editar.', 'warning'); return; }
+        const start = prompt('Hora de inicio del desplazamiento (HH:MM)', current?.start || seg.fromTime);
+        if (start === null) return;
+        const end = prompt('Hora de fin del desplazamiento (HH:MM)', current?.end || seg.toTime);
+        if (end === null) return;
+        const a=Helpers.timeToMinutes(start), b=Helpers.timeToMinutes(end);
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || a===null || b<=a) {
+          Helpers.toast('Horario no válido. La hora final debe ser posterior a la inicial.', 'warning'); return;
+        }
+        saved[editKey]={start,end}; Storage.save(); this.render(); CalendarModule.renderDayTimeline();
+        Helpers.toast('Desplazamiento actualizado.', 'success');
       },
 
       getWeekRange(anchorDateStr) {
@@ -2739,6 +2739,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           j.date >= startDateStr &&
           j.date <= endDateStr &&
           Helpers.resolveJobType(j) !== 'RECORDATORIO' &&
+          !TurnosModule.excludesTaskHours(j.date) &&
           this.jobMatchesInstallation(j, instFilter)
         );
 
@@ -2787,7 +2788,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           (acc, j) => acc + (Helpers.resolveJobType(j) === 'DESTAJO' ? 0 : Helpers.calcDurationMinutes(j.startTime, j.endTime)),
           0
         );
-        const totalFilteredMinutes = jobsMinutes + activeTravelMins;
+        // Las horas compensables disfrutadas se integran en el tiempo trabajado del día,
+        // igual que las intervenciones, pero conservan su registro independiente.
+        const compensatedMinutes = typeFilter === 'DESPLAZAMIENTO' ? 0 : TurnosModule.config().compensatedUsage
+          .filter(u => u.date >= startDateStr && u.date <= endDateStr)
+          .reduce((acc, u) => acc + Math.max(0, Number(u.hours) || 0) * 60, 0);
+        const totalFilteredMinutes = jobsMinutes + activeTravelMins + compensatedMinutes;
 
         const periodReminders = filteredJobs.filter(j => Helpers.resolveJobType(j) !== 'DESTAJO' && j.reminder && j.reminder !== 'none');
         const activeReminders = periodReminders.filter(j => !Helpers.isJobCompleted(j) && !j.notified);
@@ -2876,6 +2882,17 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
           });
         });
+
+        if (typeFilter !== 'DESPLAZAMIENTO') {
+          TurnosModule.config().compensatedUsage
+            .filter(u => u.date >= startDateStr && u.date <= endDateStr)
+            .forEach(u => {
+              const mins = Math.max(0, Number(u.hours) || 0) * 60;
+              buckets.forEach(b => {
+                if (b.key === u.date) b.minutes += mins;
+              });
+            });
+        }
 
         const maxBucketMins = Math.max(0, ...buckets.map(b => b.minutes));
         const seriesTitleEl = document.getElementById('analytics-series-chart-title');
@@ -3099,18 +3116,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       getMonthlySummary(ymStr = null) {
         const targetMonth = ymStr || this.getSelectedMonth();
         const items = State.expenses.filter(ex => (ex.date || '').startsWith(targetMonth));
-        const byType = {
-          'APARCAMIENTO': 0,
-          'COMPRA PEQUENO MATERIAL': 0,
-          'SALIDAS': 0,
-          'OTROS': 0
-        };
-        const countByType = {
-          'APARCAMIENTO': 0,
-          'COMPRA PEQUENO MATERIAL': 0,
-          'SALIDAS': 0,
-          'OTROS': 0
-        };
+        const guardItems = (State.turnConfig?.compensatedGuards || []).filter(g => String(g.date || '').startsWith(targetMonth)).map(g => ({id:`guardia_${g.id}`,date:g.date,amount:Math.max(0,Number(g.amount)||0),type:'GUARDIAS',concept:(g.kind||'compensada')==='festivo'?'Guardia festivo':'Guardia compens',isCompensatedGuard:true}));
+        items.push(...guardItems);
+        const byType = Object.fromEntries(EXPENSE_TYPES.map(type => [type,0]));
+        const countByType = Object.fromEntries(EXPENSE_TYPES.map(type => [type,0]));
 
         let total = 0;
         items.forEach(ex => {
@@ -3177,7 +3186,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         document.getElementById('exp-summary-month-label').textContent = Helpers.formatMonthLabel(monthVal);
         document.getElementById('exp-monthly-total').textContent = Helpers.formatCurrency(summary.total);
         document.getElementById('exp-monthly-count').textContent = `${summary.items.length} ${summary.items.length === 1 ? 'movimiento' : 'movimientos'} en el mes`;
-
         const breakdownBox = document.getElementById('exp-breakdown-cards');
         breakdownBox.innerHTML = EXPENSE_TYPES.map(typeKey => {
           const meta = EXPENSE_META[typeKey];
@@ -3253,9 +3261,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                 ${Helpers.formatCurrency(ex.amount)}
               </td>
               <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                <button type="button" onclick="ExpensesModule.openModal('${ex.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 mr-1">Editar</button>
+                ${ex.isCompensatedGuard ? '<span class="text-[10px] text-slate-400">Gestionar en Turnos</span>' : `<button type="button" onclick="ExpensesModule.openModal('${ex.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 mr-1">Editar</button>`}
                 ${linkedJob ? `<button type="button" onclick="JobsModule.openDetail('${linkedJob.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 border border-blue-200 mr-1">Ver tarea</button>` : ''}
-                <button type="button" onclick="ExpensesModule.deletePart('${ex.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50">Borrar</button>
+                ${ex.isCompensatedGuard ? '' : `<button type="button" onclick="ExpensesModule.deletePart('${ex.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50">Borrar</button>`}
               </td>
             </tr>
           `;
@@ -3655,6 +3663,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         State.selectedDate = dateStr;
         this.renderMonth();
         this.renderDayTimeline();
+        if (window.TurnosModule) TurnosModule.renderSummary();
       },
 
       getCalendarEntries(dateStr) {
@@ -3712,9 +3721,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             return `<span class="cal-day-dot ${color}" title="${isPaused ? 'Pausada' : isDone ? 'Completada' : isHigh ? 'Prioridad alta' : 'Pendiente'}"></span>`;
           }).join('');
 
+          const holiday = TurnosModule.getHoliday(dateStr);
+          const holidayClass = holiday && !holiday.forceTurn ? 'border-rose-300 bg-rose-200 hover:bg-rose-200' : '';
+          const vacationClass = TurnosModule.isVacation(dateStr) ? ('border-emerald-400 bg-emerald-200 hover:bg-emerald-200' + (isSelected ? ' ring-2 ring-blue-600' : '')) : '';
+          const dayClass = holidayClass || vacationClass || (isSelected ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600' : isToday ? 'border-blue-300 bg-blue-50/30' : 'border-slate-200 bg-white hover:bg-slate-50');
+          const holidayTitle = holiday ? `${holiday.name || 'Festivo'}${holiday.forceTurn ? ' · turno forzado' : ' · no laborable'}` : (TurnosModule.isVacation(dateStr) ? 'Vacaciones' : `${dayJobs.length} elemento(s)`);
           html += `
-            <div onclick="CalendarModule.selectDay('${dateStr}')" title="${dayJobs.length} elemento(s)" class="min-h-[3.5rem] p-1.5 rounded-lg border ${isSelected ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600' : isToday ? 'border-blue-300 bg-blue-50/30' : 'border-slate-200 bg-white hover:bg-slate-50'} cursor-pointer flex flex-col justify-between items-center">
-              <span class="text-xs font-bold ${isSelected || isToday ? 'text-blue-700' : 'text-slate-700'}">${d}</span>
+            <div onclick="CalendarModule.selectDay('${dateStr}')" title="${this.escapeAttr ? this.escapeAttr(holidayTitle) : holidayTitle.replace(/"/g,'&quot;')}" class="min-h-[3.5rem] p-1.5 rounded-lg border ${dayClass} cursor-pointer flex flex-col justify-between items-center">
+              <span class="w-full flex items-center justify-center gap-1 text-xs font-bold ${isSelected || isToday ? 'text-blue-700' : 'text-slate-700'}"><span>${d}</span>${TurnosModule.calendarMarker(dateStr)}</span>
               <div class="cal-day-dots min-h-[9px]">${dots}${dayJobs.length > 4 ? `<span class="text-[9px] leading-none font-bold text-slate-500">+${dayJobs.length - 4}</span>` : ''}</div>
             </div>
           `;
@@ -3725,6 +3739,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       renderDayTimeline() {
         document.getElementById('cal-selected-day-title').textContent = Helpers.formatDateLong(State.selectedDate);
+        const resetTurnButton=document.getElementById('cal-reset-turn-schedule');if(resetTurnButton)resetTurnButton.classList.toggle('hidden',!TurnosModule.config().dayOverrides[State.selectedDate]);
         const container = document.getElementById('cal-day-timeline');
 
         const esc = (v) => String(v ?? '')
@@ -3882,7 +3897,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           return `<div style="top: ${topPx}px; height: ${lineH}px;" class="time-block travel-line" title="Desplazamiento ${seg.fromTime} - ${seg.toTime} (${durLabel}): ${esc(seg.fromUnit)} → ${esc(seg.toUnit)}"></div>`;
         }).join('');
 
-        container.innerHTML = gridHTML + jobBlocksHTML + travelBlocksHTML;
+        const balanceCfg=TurnosModule.config(),balanceBlocks=[...balanceCfg.compensatedGuards.filter(x=>x.date===State.selectedDate&&x.start&&x.end).map(x=>{const a=Helpers.timeToMinutes(x.start),b=Helpers.timeToMinutes(x.end);if(a===null||b===null||b<=a)return '';const top=(Math.max(startOfDayMins,a)-startOfDayMins)*pxPerMin,height=(Math.min(endOfDayMins,b)-Math.max(startOfDayMins,a))*pxPerMin;if(height<=0)return '';return `<div style="position:absolute;left:54px;right:6px;top:${top}px;height:${height}px;z-index:5;background:#ccfbf1;border-left:3px solid #0d9488;border-radius:5px;padding:2px 6px;font-size:10px;color:#115e59;overflow:hidden">${(x.kind||'compensada')==='festivo'?'GUARDIA FESTIVO':'GUARDIA COMPENS'} · ${x.start}–${x.end}</div>`;}),...balanceCfg.compensatedUsage.filter(x=>x.date===State.selectedDate).map(x=>{if(!x.start||!x.end)return `<div style="position:absolute;left:54px;right:6px;top:2px;min-height:24px;z-index:5;background:#ccfbf1;border-left:3px solid #0d9488;border-radius:5px;padding:4px 7px;font-size:10px;color:#115e59">${x.hours} h compensables · jornada completa</div>`;const a=Helpers.timeToMinutes(x.start),b=Helpers.timeToMinutes(x.end);return `<div style="position:absolute;left:54px;right:6px;top:${(a-startOfDayMins)*pxPerMin}px;height:${(b-a)*pxPerMin}px;z-index:5;background:#ccfbf1;border-left:3px solid #0d9488;border-radius:5px;padding:2px 6px;font-size:10px;color:#115e59;overflow:hidden">${x.hours} h compensables · ${x.start}–${x.end}</div>`;}),...balanceCfg.bridgeDays.filter(x=>x.date===State.selectedDate).flatMap(x=>{const type=TurnosModule.getTurn(State.selectedDate);if(!type)return [];return TurnosModule.schedule(type,State.selectedDate).map((part,i)=>{const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return '';const start=Math.max(startOfDayMins,a),end=Math.min(endOfDayMins,b);if(end<=start)return '';return `<div style="position:absolute;left:54px;right:6px;top:${(start-startOfDayMins)*pxPerMin}px;height:${(end-start)*pxPerMin}px;z-index:6;background:#e0e7ff;border-left:3px solid #6366f1;border-radius:5px;padding:2px 6px;font-size:10px;color:#3730a3;overflow:hidden">${i===0?'DÍA PUENTE · ':''}${part.start}–${part.end}</div>`;});})].join('');
+        container.innerHTML = gridHTML + TurnosModule.timelineBlocks(State.selectedDate, pxPerMin, startOfDayMins, endOfDayMins) + balanceBlocks + jobBlocksHTML + travelBlocksHTML;
 
         const countBadge = document.getElementById('cal-selected-day-count');
         const listBox = document.getElementById('cal-selected-day-jobs');
@@ -3924,7 +3940,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                     <span class="font-bold">Desplazamiento:</span> ${seg.fromUnit} &rarr; ${seg.toUnit}
                   </p>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900 border border-teal-300 shrink-0">Desplazamiento</span>
+                <button type="button" onclick="event.stopPropagation(); AnalyticsModule.editTravelSegment('${seg.editKey}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-white text-teal-800 border border-teal-300 hover:bg-teal-100 shrink-0" title="Editar horario del desplazamiento">Editar</button>
               </div>
             `;
           }
@@ -5550,8 +5566,163 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       }
     };
 
+    const TurnosModule = {
+      TYPES: {
+        morning:{label:'Mañana',color:'#16a34a',css:'background:#16a34a'},
+        afternoon:{label:'Tarde',color:'#f97316',css:'background:#f97316'},
+        afternoon_availability:{label:'Tarde + disponibilidad',color:'#9333ea',css:'background:#9333ea'},
+        afternoon_oncall:{label:'Tarde + retén',color:'#2563eb',css:'background:#2563eb'},
+        split:{label:'Turno partido',color:'#0d9488',css:'background:#0d9488'}
+      },
+      defaults(){return {vacationDays:25,targetHours:1713,municipality:'',holidays:[],assignments:[],dayOverrides:{},templates:{morning:{start:'08:00',end:'15:00'},afternoon:{start:'15:00',end:'22:00'},afternoon_availability:{start:'15:00',end:'22:00'},afternoon_oncall:{start:'15:00',end:'22:00'}},splitShift:{enabled:false,start1:'08:00',end1:'12:00',start2:'15:00',end2:'19:00'},templatesSpecial:{},splitShiftSpecial:{start1:'',end1:'',start2:'',end2:''},vacations:[],compensatedGuards:[],compensatedUsage:[],bridgeDays:[]};}
+      ,
+      config(){if(!State.turnConfig)State.turnConfig=this.defaults();const d=this.defaults();State.turnConfig={...d,...State.turnConfig,templates:{...d.templates,...(State.turnConfig.templates||{})},splitShift:{...d.splitShift,...(State.turnConfig.splitShift||{})},templatesSpecial:{...(State.turnConfig.templatesSpecial||{})},vacations:Array.isArray(State.turnConfig.vacations)?State.turnConfig.vacations:[],compensatedGuards:Array.isArray(State.turnConfig.compensatedGuards)?State.turnConfig.compensatedGuards:[],compensatedUsage:Array.isArray(State.turnConfig.compensatedUsage)?State.turnConfig.compensatedUsage:[],bridgeDays:Array.isArray(State.turnConfig.bridgeDays)?State.turnConfig.bridgeDays:[],splitShiftSpecial:{...d.splitShiftSpecial,...(State.turnConfig.splitShiftSpecial||{})},holidays:Array.isArray(State.turnConfig.holidays)?State.turnConfig.holidays:[],assignments:Array.isArray(State.turnConfig.assignments)?State.turnConfig.assignments:[],dayOverrides:State.turnConfig.dayOverrides&&typeof State.turnConfig.dayOverrides==='object'?State.turnConfig.dayOverrides:{}};return State.turnConfig;},
+      esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');},
+      toggleGuardFields(){const kind=document.getElementById('turn-guard-kind')?.value||'compensada',wrap=document.getElementById('turn-guard-hours-wrap');if(wrap)wrap.classList.toggle('hidden',kind==='festivo');},
+      renderSettings(){const c=this.config();const v=document.getElementById('turn-vacation-days'),t=document.getElementById('turn-target-hours');if(v)v.value=c.vacationDays;if(t)t.value=c.targetHours;const box=document.getElementById('turn-template-fields');if(box){const keys=['morning','afternoon','afternoon_availability','afternoon_oncall'];box.innerHTML=keys.map(k=>{const x=this.TYPES[k],q=c.templates[k]||(c.templates[k]=k==='morning'?{start:'08:00',end:'15:00'}:{start:'15:00',end:'22:00'});const sp=c.templatesSpecial[k]||{};return `<div class="rounded-lg border bg-white p-2 space-y-1.5"><div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"><span class="text-[11px] font-medium"><i class="inline-block w-2 h-2 rounded-full mr-1" style="${x.css}"></i>${x.label}</span><input aria-label="Inicio ${x.label}" type="time" data-turn-template="${k}" data-part="start" value="${this.esc(q.start)}" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin ${x.label}" type="time" data-turn-template="${k}" data-part="end" value="${this.esc(q.end)}" class="w-[6.2rem] border rounded p-1.5 text-xs"></div><div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2"><span class="text-[10px] text-slate-500 pl-3">Sáb · Dom · Festivos</span><input aria-label="Inicio ${x.label} sábados, domingos y festivos" type="time" data-turn-special="${k}" data-part="start" value="${this.esc(sp.start||'')}" class="w-[6.2rem] border rounded p-1.5 text-xs"><input aria-label="Fin ${x.label} sábados, domingos y festivos" type="time" data-turn-special="${k}" data-part="end" value="${this.esc(sp.end||'')}" class="w-[6.2rem] border rounded p-1.5 text-xs"></div></div>`;}).join('');box.querySelectorAll('input').forEach(el=>el.addEventListener('change',()=>this.saveConfig()));}const enabled=document.getElementById('turn-split-enabled'),fields=document.getElementById('turn-split-fields'),option=document.getElementById('turn-split-option');if(enabled)enabled.checked=!!c.splitShift.enabled;if(fields)fields.classList.toggle('hidden',!c.splitShift.enabled);if(option){option.disabled=!c.splitShift.enabled;option.textContent=c.splitShift.enabled?'Turno partido':'Turno partido (activar primero)';}document.querySelectorAll('[data-turn-split]').forEach(el=>{el.value=c.splitShift[el.dataset.turnSplit]||'';el.onchange=()=>this.saveConfig();});document.querySelectorAll('[data-turn-split-special]').forEach(el=>{el.value=c.splitShiftSpecial[el.dataset.turnSplitSpecial]||'';el.onchange=()=>this.saveConfig();});const y=document.getElementById('turn-summary-year');if(y){const now=new Date().getFullYear();y.innerHTML=[now-1,now,now+1,now+2].map(n=>`<option value="${n}">${n}</option>`).join('');y.value=String(now);}this.renderLists();this.renderSummary();const gd=document.getElementById('turn-guard-date');if(gd&&!gd.value)gd.value=Helpers.relDate(0);this.toggleGuardFields();},
+      toggleSplitShift(enabled){const c=this.config();c.splitShift.enabled=!!enabled;const fields=document.getElementById('turn-split-fields'),option=document.getElementById('turn-split-option');if(fields)fields.classList.toggle('hidden',!enabled);if(option){option.disabled=!enabled;option.textContent=enabled?'Turno partido':'Turno partido (activar primero)';}if(!enabled&&document.getElementById('turn-assign-type')?.value==='split')document.getElementById('turn-assign-type').value='morning';Storage.save();this.renderSummary();CalendarModule.renderMonth();},
+      saveConfig(){const c=this.config();const v=document.getElementById('turn-vacation-days'),t=document.getElementById('turn-target-hours');if(v)c.vacationDays=Math.max(0,Math.min(60,Number(v.value)||0));if(t)c.targetHours=Math.max(1,Math.min(3000,Number(t.value)||1713));document.querySelectorAll('[data-turn-template]').forEach(el=>{const k=el.dataset.turnTemplate,part=el.dataset.part;if(c.templates[k])c.templates[k][part]=el.value;});document.querySelectorAll('[data-turn-split]').forEach(el=>{c.splitShift[el.dataset.turnSplit]=el.value;});document.querySelectorAll('[data-turn-special]').forEach(el=>{const k=el.dataset.turnSpecial,part=el.dataset.part;c.templatesSpecial[k]=c.templatesSpecial[k]||{start:'',end:''};c.templatesSpecial[k][part]=el.value;});document.querySelectorAll('[data-turn-split-special]').forEach(el=>{c.splitShiftSpecial[el.dataset.turnSplitSpecial]=el.value;});const splitEnabled=document.getElementById('turn-split-enabled');if(splitEnabled)c.splitShift.enabled=splitEnabled.checked;Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();},
+      toggleRepeatFields(){const f=document.getElementById('turn-assign-repeat')?.value||'none',i=document.getElementById('turn-assign-interval-wrap'),u=document.getElementById('turn-assign-until-wrap');if(i)i.classList.toggle('hidden',f!=='custom');if(u)u.classList.toggle('hidden',f==='none');},
+      addAssignment(){
+        const from=document.getElementById('turn-assign-from')?.value,blockEnd=document.getElementById('turn-assign-to')?.value,type=document.getElementById('turn-assign-type')?.value,
+          frequency=document.getElementById('turn-assign-repeat')?.value||'none',rawInterval=Number(document.getElementById('turn-assign-interval')?.value)||2,
+          interval=frequency==='biweekly'?2:frequency==='custom'?Math.max(1,Math.min(52,rawInterval)):1;
+        let until=document.getElementById('turn-assign-until')?.value;
+        if(!from||!blockEnd||blockEnd<from||!this.TYPES[type]){Helpers.toast('Indica el primer y el último día del turno','warning');return;}
+        if(frequency==='none')until=blockEnd;
+        else{
+          if(!until){const d=Helpers.parseDateLocal(blockEnd);d.setFullYear(d.getFullYear()+2);until=Helpers.toDateStr(d);}
+          if(until<blockEnd){Helpers.toast('«Repetir hasta» debe ser posterior al último día del turno','warning');return;}
+        }
+        const c=this.config();
+        c.assignments.push({id:Helpers.uid('turn'),block:true,from,blockEnd,to:until,type,weekdays:[0,1,2,3,4,5,6],repeat:{frequency,interval},excludedDates:[],createdAt:Date.now()});
+        Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();Helpers.toast('Turno guardado','success');
+      },
+      removeAssignment(id){this.manageAssignment(id);},
+      editAssignment(id){const c=this.config(),a=c.assignments.find(x=>x.id===id);if(!a)return;if(a.block)return this.editBlockAssignment(a);const from=prompt('Editar serie · Fecha inicial (AAAA-MM-DD)',a.from);if(from===null)return;const to=prompt('Fecha final (AAAA-MM-DD)',a.to);if(to===null)return;const typeOptions=Object.entries(this.TYPES).filter(([k])=>k!=='split'||c.splitShift.enabled);const typeText=typeOptions.map(([k,v],i)=>`${i+1} = ${v.label}`).join('\n');const typeIndex=prompt('Tipo de turno:\n'+typeText,String(Math.max(1,typeOptions.findIndex(([k])=>k===a.type)+1)));if(typeIndex===null)return;const type=typeOptions[Number(typeIndex)-1]?.[0];const weekdaysText=(a.weekdays||[]).slice().sort((x,y)=>x-y).join(',');const daysText=prompt('Días de la semana (0=domingo, 1=lunes… 6=sábado). Separados por comas.',weekdaysText);if(daysText===null)return;const days=[...new Set(daysText.split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>=0&&x<=6))];const repeatOptions=[['weekly','Semanal'],['biweekly','Cada 2 semanas'],['monthly','Mensual'],['custom','Cada N semanas']];const repeatText=repeatOptions.map((x,i)=>`${i+1} = ${x[1]}`).join('\n');const oldRepeat=a.repeat||{frequency:'weekly',interval:1};const repeatIndex=prompt('Repetición:\n'+repeatText,String(Math.max(1,repeatOptions.findIndex(x=>x[0]===oldRepeat.frequency)+1)));if(repeatIndex===null)return;const frequency=repeatOptions[Number(repeatIndex)-1]?.[0];let interval=1;if(frequency==='custom'||frequency==='monthly'){const n=prompt(frequency==='monthly'?'Cada cuántos meses':'Cada cuántas semanas',String(oldRepeat.interval|| (frequency==='monthly'?1:3)));if(n===null)return;interval=Math.max(1,Math.min(52,Number(n)||1));}if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||to<from||!type||!days.length){Helpers.toast('Datos no válidos. Revisa fechas, tipo y días.','warning');return;}const oldType=a.type;a.from=from;a.to=to;a.type=type;a.weekdays=days;a.repeat={frequency,interval:frequency==='biweekly'?2:interval};a.excludedDates=(a.excludedDates||[]).filter(d=>d>=from&&d<=to);Object.entries(c.dayOverrides).forEach(([date,o])=>{if(o.assignmentId===id){if(!this.isOccurrence(a,date))delete c.dayOverrides[date];else if(o.type===oldType&&type!==oldType)o.type=type;}});Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast('Serie de turnos actualizada','success');},
+      clearOccurrenceOverrides(a,from,to){const c=this.config();for(const [date,o] of Object.entries(c.dayOverrides)){if(date<from||date>to)continue;if(o.assignmentId===a.id||(o.assignmentId==null&&o.type===a.type&&this.isOccurrence(a,date)))delete c.dayOverrides[date];}},
+      editBlockAssignment(a){
+        const c=this.config(),id=a.id;
+        const start=prompt('Primer día del turno (AAAA-MM-DD)',a.from);if(start===null)return;
+        const end=prompt('Último día del turno (AAAA-MM-DD)',a.blockEnd);if(end===null)return;
+        const typeOptions=Object.entries(this.TYPES).filter(([k])=>k!=='split'||c.splitShift.enabled);
+        const typeIndex=prompt('Tipo de turno:\n'+typeOptions.map(([k,v],i)=>`${i+1} = ${v.label}`).join('\n'),String(Math.max(1,typeOptions.findIndex(([k])=>k===a.type)+1)));if(typeIndex===null)return;
+        const type=typeOptions[Number(typeIndex)-1]?.[0];
+        const reps=[['none','No se repite'],['weekly','Cada semana'],['biweekly','Cada 2 semanas'],['custom','Cada N semanas'],['monthly','Cada mes']];
+        const old=a.repeat||{frequency:'none',interval:1};
+        const ri=prompt('Repetición:\n'+reps.map((x,i)=>`${i+1} = ${x[1]}`).join('\n'),String(Math.max(1,reps.findIndex(x=>x[0]===old.frequency)+1)));if(ri===null)return;
+        const frequency=reps[Number(ri)-1]?.[0];
+        let interval=1;
+        if(frequency==='custom'){const n=prompt('Cada cuántas semanas',String(old.interval||2));if(n===null)return;interval=Math.max(1,Math.min(52,Number(n)||2));}
+        if(frequency==='biweekly')interval=2;
+        let until=end;
+        if(frequency&&frequency!=='none'){const u=prompt('Repetir hasta (AAAA-MM-DD)',a.to);if(u===null)return;until=u;}
+        const ok=/^\d{4}-\d{2}-\d{2}$/;
+        if(!ok.test(start)||!ok.test(end)||!ok.test(until)||end<start||until<end||!type||!frequency){Helpers.toast('Datos no válidos. Revisa fechas, tipo y repetición.','warning');return;}
+        const oldType=a.type;
+        a.from=start;a.blockEnd=end;a.to=until;a.type=type;a.repeat={frequency,interval};
+        a.excludedDates=(a.excludedDates||[]).filter(d=>d>=start&&d<=until);
+        Object.entries(c.dayOverrides).forEach(([date,o])=>{if(o.assignmentId===id){if(!this.isOccurrence(a,date))delete c.dayOverrides[date];else if(o.type===oldType&&type!==oldType)o.type=type;}});
+        Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast('Turno actualizado','success');
+      },
+      manageAssignment(id){const c=this.config(),a=c.assignments.find(x=>x.id===id);if(!a)return;const scope=prompt('¿Qué quieres borrar?\n\n1 = Esta semana (todos los días de este turno).\n2 = Esta semana y posteriores (todos los días).\n\nCancelar = No borrar.','1');if(scope===null||!['1','2'].includes(String(scope).trim()))return;const choice=String(scope).trim(),now=new Date();now.setHours(12,0,0,0);const weekStart=new Date(now);weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));const weekEnd=new Date(weekStart);weekEnd.setDate(weekEnd.getDate()+6);const from=Helpers.toDateStr(weekStart),weekThrough=Helpers.toDateStr(weekEnd);if(choice==='1'){const rangeStart=from<a.from?a.from:from,rangeEnd=weekThrough>a.to?a.to:weekThrough;if(rangeStart<=rangeEnd){this.clearOccurrenceOverrides(a,rangeStart,rangeEnd);for(let d=new Date(rangeStart+'T12:00:00');Helpers.toDateStr(d)<=rangeEnd;d.setDate(d.getDate()+1)){const date=Helpers.toDateStr(d);if(this.isOccurrence(a,date)){a.excludedDates=Array.isArray(a.excludedDates)?a.excludedDates:[];if(!a.excludedDates.includes(date))a.excludedDates.push(date);}}}}else{if(from<=a.from){c.assignments=c.assignments.filter(x=>x.id!==id);this.clearOccurrenceOverrides(a,a.from,a.to);}else if(from<=a.to){this.clearOccurrenceOverrides(a,from,a.to);const prev=new Date(from+'T12:00:00');prev.setDate(prev.getDate()-1);a.to=Helpers.toDateStr(prev);}}Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast(choice==='2'?'Turnos de esta semana y posteriores eliminados':'Turnos de esta semana eliminados','success');},
+      isOccurrence(a,date){
+        if(!a||!date||date<a.from||date>a.to||(a.excludedDates||[]).includes(date))return false;
+        if(a.block&&a.blockEnd){
+          // Turno tipo calendario: bloque [from, blockEnd] que se repite hasta a.to
+          const utcDay=v=>{const [y,m,d]=String(v).split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/86400000);};
+          const rr=a.repeat||{frequency:'none',interval:1},ds=utcDay(date),s0=utcDay(a.from),len=utcDay(a.blockEnd)-s0;
+          if(rr.frequency==='none')return ds>=s0&&ds<=s0+len;
+          if(rr.frequency==='monthly'){
+            const st=Helpers.parseDateLocal(a.from),cur=Helpers.parseDateLocal(date),step=Math.max(1,Number(rr.interval)||1);
+            const m=(cur.getFullYear()-st.getFullYear())*12+(cur.getMonth()-st.getMonth());
+            for(const k of [Math.floor(m/step),Math.floor(m/step)-1]){
+              if(k<0)continue;
+              const total=st.getMonth()+k*step,y=st.getFullYear()+Math.floor(total/12),mo=((total%12)+12)%12,last=new Date(y,mo+1,0).getDate(),dd=Math.min(st.getDate(),last);
+              const startK=Math.round(Date.UTC(y,mo,dd)/86400000);
+              if(ds>=startK&&ds<=startK+len)return true;
+            }
+            return false;
+          }
+          const stepDays=7*(rr.frequency==='biweekly'?2:rr.frequency==='custom'?Math.max(1,Number(rr.interval)||2):1),diff=ds-s0;
+          if(diff<0)return false;
+          return diff%stepDays<=len;
+        }
+        const parts=String(date).split('-').map(Number),day=new Date(parts[0],parts[1]-1,parts[2]).getDay();
+        if(!(a.weekdays||[]).map(Number).includes(day))return false;
+        const r=a.repeat||{frequency:'weekly',interval:1};
+        if(r.frequency==='monthly'){
+          const start=Helpers.parseDateLocal(a.from),current=Helpers.parseDateLocal(date);
+          const months=(current.getFullYear()-start.getFullYear())*12+(current.getMonth()-start.getMonth());
+          return months>=0&&months%(Number(r.interval)||1)===0;
+        }
+        // Calcular semanas con días UTC evita que los cambios de horario de verano
+        // conviertan una semana de 7 días en 6,958/7,042 días y alteren la serie.
+        const mondayIndex=value=>{
+          const [y,m,d]=String(value).split('-').map(Number);
+          const utc=Date.UTC(y,m-1,d);
+          const weekday=new Date(utc).getUTCDay();
+          return Math.floor((utc-((weekday+6)%7)*86400000)/86400000);
+        };
+        const week=Math.floor((mondayIndex(date)-mondayIndex(a.from))/7);
+        const interval=r.frequency==='biweekly'?2:r.frequency==='custom'?Math.max(1,Number(r.interval)||3):1;
+        return week>=0&&week%interval===0;
+      },
+      addHoliday(){const date=document.getElementById('turn-holiday-date')?.value,name=document.getElementById('turn-holiday-name')?.value.trim()||'Festivo',forceTurn=!!document.getElementById('turn-holiday-force')?.checked;if(!date){Helpers.toast('Selecciona la fecha del festivo','warning');return;}const c=this.config();const item={date,name,forceTurn};if(!c.holidays.some(x=>x.date===date))c.holidays.push(item);else c.holidays=c.holidays.map(x=>x.date===date?item:x);c.holidays.sort((a,b)=>a.date.localeCompare(b.date));const d=document.getElementById('turn-holiday-date'),n=document.getElementById('turn-holiday-name'),f=document.getElementById('turn-holiday-force');if(d)d.value='';if(n)n.value='';if(f)f.checked=false;Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();Helpers.toast(forceTurn?'Festivo guardado con turno forzado':'Festivo guardado como no laborable','success');},
+      toggleHolidayWork(date){const c=this.config();c.holidays=c.holidays.map(x=>x.date===date?{...x,forceTurn:!x.forceTurn}:x);Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();},
+      removeHoliday(date){const c=this.config();c.holidays=c.holidays.filter(x=>x.date!==date);Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();},
+      renderLists(){this.renderVacations();const c=this.config(),a=document.getElementById('turn-assignment-list'),h=document.getElementById('turn-holiday-list');if(a)a.innerHTML=c.assignments.slice().reverse().map(x=>{const r=x.repeat||{frequency:'weekly',interval:1},repeatLabel=r.frequency==='none'?'sin repetición':r.frequency==='monthly'?'mensual':r.frequency==='biweekly'?'cada 2 semanas':r.frequency==='custom'?`cada ${r.interval||3} semanas`:'semanal';return `<div class="flex items-start justify-between gap-2 text-[10px] bg-white border rounded p-2"><span class="min-w-0">${this.esc(x.from)} – ${this.esc(x.block?x.blockEnd:x.to)} · ${this.esc(this.TYPES[x.type]?.label||x.type)} · ${x.block?'':(x.weekdays||[]).map(d=>['D','L','M','X','J','V','S'][d]).join('')+' · '}${repeatLabel}${x.block&&r.frequency!=='none'?' hasta '+this.esc(x.to):''}${(x.excludedDates||[]).length?` · ${x.excludedDates.length} fecha(s) excluida(s)`:''}</span><span class="shrink-0 flex gap-2"><button type="button" onclick="TurnosModule.editAssignment('${this.esc(x.id)}')" class="text-blue-700 font-bold underline">Editar</button><button type="button" onclick="TurnosModule.manageAssignment('${this.esc(x.id)}')" class="text-rose-600 font-bold underline">Borrar</button></span></div>`;}).join('')||'<p class="text-[10px] text-slate-400">Todavía no hay turnos asignados.</p>';if(h)h.innerHTML=c.holidays.map(x=>`<div class="flex flex-wrap items-center justify-between gap-2 text-[10px] bg-white border rounded p-2"><span>${this.esc(x.date)} · ${this.esc(x.name)} · ${x.forceTurn?'Turno forzado':'No laborable'}</span><span class="flex gap-2"><button type="button" onclick="TurnosModule.toggleHolidayWork('${this.esc(x.date)}')" class="text-blue-700 font-bold underline">${x.forceTurn?'Quitar turno':'Forzar turno'}</button><button type="button" onclick="TurnosModule.removeHoliday('${this.esc(x.date)}')" class="text-rose-600 font-bold">Quitar</button></span></div>`).join('')||'<p class="text-[10px] text-slate-400">No hay festivos añadidos.</p>';},
+      getHoliday(date){return this.config().holidays.find(x=>x.date===date)||null;},
+      assignmentForDate(date){const holiday=this.getHoliday(date);if(holiday&&!holiday.forceTurn)return null;const c=this.config();let found=null;for(const a of c.assignments){if(this.isOccurrence(a,date))found=a;}return found;},
+      getTurn(date){return this.assignmentForDate(date)?.type||null;},
+      // En días de disponibilidad o guardia compens, las intervenciones se conservan como registros, pero no computan como tareas, horas ni desplazamientos.
+      excludesTaskHours(date){if(!date)return false;const holiday=this.getHoliday(date);return this.getTurn(date)==='afternoon_availability'||this.config().compensatedGuards.some(g=>g.date===date)||!!(holiday&&holiday.forceTurn&&this.getTurn(date));},
+      isVacation(date){return !!date&&this.config().vacations.some(v=>date>=v.from&&date<=v.to)&&!!this.getTurn(date);},
+      addVacation(){
+        const from=document.getElementById('turn-vac-from')?.value,to=document.getElementById('turn-vac-to')?.value||from;
+        if(!from||to<from){Helpers.toast('Indica el primer y el último día de vacaciones','warning');return;}
+        this.config().vacations.push({id:Helpers.uid('vac'),from,to});
+        Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();Helpers.toast('Vacaciones guardadas','success');
+      },
+      removeVacation(id){
+        if(!confirm('¿Eliminar estas vacaciones?'))return;
+        const c=this.config();c.vacations=c.vacations.filter(v=>v.id!==id);
+        Storage.save();this.renderLists();this.renderSummary();CalendarModule.renderMonth();
+      },
+      renderVacations(){
+        const box=document.getElementById('turn-vacation-list');if(!box)return;
+        const c=this.config(),days=v=>{let n=0;for(let d=Helpers.parseDateLocal(v.from);Helpers.toDateStr(d)<=v.to;d.setDate(d.getDate()+1)){if(this.getTurn(Helpers.toDateStr(d)))n++;}return n;};
+        box.innerHTML=c.vacations.slice().sort((a,b)=>a.from<b.from?-1:1).map(v=>`<div class="flex items-center justify-between gap-2 rounded-lg border bg-white p-2 text-xs"><span>${this.esc(v.from)} – ${this.esc(v.to)} · ${days(v)} día${days(v)===1?'':'s'}</span><button type="button" onclick="TurnosModule.removeVacation('${this.esc(v.id)}')" class="text-red-600 font-semibold">Borrar</button></div>`).join('')||'<p class="text-[10px] text-slate-400">Sin vacaciones apuntadas.</p>';
+      },
+      isSpecialDay(date){if(!date)return false;const [y,m,d]=String(date).split('-').map(Number),w=new Date(y,m-1,d).getDay();return w===0||w===6||!!this.getHoliday(date);},
+      schedule(type,date){const c=this.config(),override=date&&c.dayOverrides[date];if(override&&override.type===type&&Array.isArray(override.parts))return override.parts;if(this.isSpecialDay(date)){if(type==='split'){const q=c.splitShiftSpecial||{},sp=[{start:q.start1,end:q.end1},{start:q.start2,end:q.end2}].filter(x=>x.start&&x.end);if(sp.length)return sp;}else{const t=(c.templatesSpecial||{})[type];if(t&&t.start&&t.end)return [{start:t.start,end:t.end}];}} if(type==='split'){const q=c.splitShift||{},parts=[{start:q.start1,end:q.end1},{start:q.start2,end:q.end2}];return parts.filter(x=>x.start&&x.end);}const t=c.templates[type]||(c.templates[type==='afternoon_availability'||type==='afternoon_oncall'?'afternoon':type]);return t&&t.start&&t.end?[{start:t.start,end:t.end}]:[];},
+      scheduleLabel(type,date){return this.schedule(type,date).map(x=>`${x.start}–${x.end}`).join(' / ');},
+      editDaySchedule(date){const type=this.getTurn(date);if(!type){Helpers.toast('No hay ningún turno asignado a este día','warning');return;}const current=this.schedule(type,date),ask=(label,value)=>prompt(`${label} (formato HH:MM)`,value||'');const parts=[];for(let i=0;i<(type==='split'?2:1);i++){const start=ask(type==='split'?`Inicio tramo ${i+1}`:'Hora de inicio',current[i]?.start);if(start===null)return;const end=ask(type==='split'?`Fin tramo ${i+1}`:'Hora de fin',current[i]?.end);if(end===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||Helpers.timeToMinutes(end)<=Helpers.timeToMinutes(start)){Helpers.toast('Horario no válido. Comprueba las horas introducidas.','warning');return;}parts.push({start,end});}if(type==='split'&&Helpers.timeToMinutes(parts[1].start)<Helpers.timeToMinutes(parts[0].end)){Helpers.toast('El segundo tramo debe comenzar después del primero','warning');return;}const c=this.config(),assignment=this.assignmentForDate(date);c.dayOverrides[date]={type,parts,assignmentId:assignment?.id||null};Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast('Horario de este día actualizado','success');},
+      resetDaySchedule(date){const c=this.config();if(!c.dayOverrides[date])return;delete c.dayOverrides[date];Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();},
+      calendarMarker(date){const type=this.getTurn(date),c=this.config(),parts=[];if(type){const x=this.TYPES[type],holiday=this.getHoliday(date),hours=this.scheduleLabel(type,date);parts.push(`<i title="${holiday?'Festivo trabajado · ':''}Turno: ${x.label} · ${hours}" aria-label="Turno ${x.label} ${hours}" style="display:inline-block;width:7px;height:7px;border-radius:50%;${x.css};flex:none"></i>`);}if(c.compensatedGuards.some(x=>x.date===date))parts.push('<i title="Guardia" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#0d9488;flex:none"></i>');if(c.compensatedUsage.some(x=>x.date===date))parts.push('<i title="Horas compensables disfrutadas" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#14b8a6;flex:none"></i>');if(c.bridgeDays.some(x=>x.date===date))parts.push('<i title="Día puente" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6366f1;flex:none"></i>');return parts.join('');},
+      timelineBlocks(date,pxPerMin,startOfDayMins,endOfDayMins){const type=this.getTurn(date);if(!type)return '';const x=this.TYPES[type];return this.schedule(type,date).map((part,i)=>{const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return '';const start=Math.max(startOfDayMins,a),end=Math.min(endOfDayMins,b);if(end<=start)return '';const top=(start-startOfDayMins)*pxPerMin,height=(end-start)*pxPerMin;return `<div aria-hidden="true" title="${x.label}: ${part.start}–${part.end}" style="position:absolute;left:54px;right:6px;top:${top}px;height:${height}px;box-sizing:border-box;border-left:3px solid ${x.color};background:${x.color}14;border-radius:5px;z-index:2;pointer-events:none;padding:2px 6px;font-size:10px;color:${x.color};overflow:hidden">${i===0?`${x.label} · `:''}${part.start}–${part.end}</div>`;}).join('');},
+      duration(type,date){let total=0;for(const part of this.schedule(type,date)){const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return 0;total+=b-a;}return total;},
+      compensableLedger(asOfDate=null){const c=this.config(),events=[];c.compensatedGuards.filter(g=>(g.kind||'compensada')==='compensada').forEach(g=>{const d=new Date(String(g.date||'')+'T12:00:00');if(!Number.isFinite(d.getTime()))return;d.setDate(d.getDate()+1);events.push({date:Helpers.toDateStr(d),kind:0,hours:Math.max(0,Number(g.hours)||0)});});c.compensatedUsage.forEach(u=>{if(/^\d{4}-\d{2}-\d{2}$/.test(String(u.date||'')))events.push({date:u.date,kind:1,hours:Math.max(0,Number(u.hours)||0)});});events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind-b.kind);let balance=0,deficit=0;for(const e of events){if(asOfDate&&e.date>asOfDate)break;if(e.kind===0)balance+=e.hours;else{balance-=e.hours;if(balance<0){deficit=Math.max(deficit,-balance);balance=0;}}}return {balance,deficit};},
+      compensableBalanceAt(date){return this.compensableLedger(date).balance;},
+      compensableCurrentAvailable(today=Helpers.toDateStr(new Date())){const c=this.config(),lots=[],events=[];c.compensatedGuards.filter(g=>(g.kind||'compensada')==='compensada').forEach(g=>{const d=new Date(String(g.date||'')+'T12:00:00');if(!Number.isFinite(d.getTime()))return;d.setDate(d.getDate()+1);events.push({date:Helpers.toDateStr(d),kind:0,hours:Math.max(0,Number(g.hours)||0)});});c.compensatedUsage.forEach(u=>{if(/^\d{4}-\d{2}-\d{2}$/.test(String(u.date||'')))events.push({date:u.date,kind:1,hours:Math.max(0,Number(u.hours)||0)});});events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind-b.kind);for(const e of events){if(e.kind===0)lots.push({date:e.date,hours:e.hours});else{let need=e.hours;for(const lot of lots){if(need<=0.0001)break;const take=Math.min(lot.hours,need);lot.hours-=take;need-=take;}}}return lots.filter(x=>x.date<=today).reduce((sum,x)=>sum+x.hours,0);},
+      hasCompensableDeficit(){return this.compensableLedger().deficit>0.0001;},
+      summary(year){const c=this.config();let scheduled=0,workingDays=0,nonWorkingHolidays=0,vacMinutes=0,wdMins=0,wdDays=0,weMins=0,weDays=0,markedWD=0,markedWE=0,markedDays=0;for(let d=new Date(year,0,1);d.getFullYear()===year;d.setDate(d.getDate()+1)){const date=Helpers.toDateStr(d),holiday=this.getHoliday(date),type=this.getTurn(date);if(holiday&&!holiday.forceTurn)nonWorkingHolidays++;if(this.isVacation(date)&&!(holiday&&!holiday.forceTurn))markedDays++;if(!type)continue;const mins=this.duration(type,date);if(mins<=0)continue;const weekend=d.getDay()===0||d.getDay()===6;scheduled+=mins;workingDays++;if(weekend){weMins+=mins;weDays++;}else{wdMins+=mins;wdDays++;}if(this.isVacation(date)){vacMinutes+=mins;if(weekend)markedWE++;else markedWD++;}}
+        const allowance=Math.max(0,c.vacationDays===0?0:(Number(c.vacationDays)||25)),baseWD=Math.round(allowance*23/25),baseWE=allowance-baseWD,pendWD=Math.max(0,baseWD-markedWD),pendWE=Math.max(0,baseWE-markedWE),estMinutes=pendWD*(wdDays?wdMins/wdDays:0)+pendWE*(weDays?weMins/weDays:0),target=Number(c.targetHours)||1713;
+        const today=Helpers.toDateStr(new Date()),balanceDate=/^\d{4}-\d{2}-\d{2}$/.test(String(State.selectedDate||''))?String(State.selectedDate):today,guards=c.compensatedGuards.filter(g=>String(g.date||'').startsWith(String(year))),ledger=this.compensableLedger(),guardHours=guards.filter(g=>(g.kind||'compensada')==='compensada').reduce((a,g)=>a+Math.max(0,Number(g.hours)||0),0),earnedHours=c.compensatedGuards.filter(g=>(g.kind||'compensada')==='compensada'&&String(g.date||'')<today).reduce((a,g)=>a+Math.max(0,Number(g.hours)||0),0),usedHours=c.compensatedUsage.reduce((a,u)=>a+Math.max(0,Number(u.hours)||0),0),guardAmount=guards.reduce((a,g)=>a+Math.max(0,Number(g.amount)||0),0),compAvailable=this.compensableBalanceAt(balanceDate);
+        const compHoursYear=c.compensatedUsage.filter(u=>String(u.date||'').startsWith(String(year))).reduce((a,u)=>a+Math.max(0,Number(u.hours)||0),0),bridgeUsed=c.bridgeDays.filter(x=>String(x.date||'').startsWith(String(year))),bridgeUsedMinutes=bridgeUsed.reduce((a,x)=>a+Math.max(0,Number(x.hours)||0)*60,0),netBase=(scheduled-vacMinutes-estMinutes)/60,net=netBase+compHoursYear-bridgeUsedMinutes/60,bridgeHours=net-target,avgDay=(wdDays?wdMins/wdDays:0)/60,bridgeTotal=Math.max(0,Math.floor((netBase+compHoursYear-target)/Math.max(1,avgDay))),bridgeAvailable=Math.max(0,bridgeTotal-bridgeUsed.length);
+        return {scheduled:scheduled/60,compHoursYear,holidayHours:0,nonWorkingHolidays,vacationHours:(vacMinutes+estMinutes)/60,net,bridge:bridgeHours,bridgeTotal,bridgeAvailable,bridgeUsed:bridgeUsed.length,workingDays,vacDays:markedDays,target,allowance,compAvailable,guardHours,usedHours,guardAmount,guardCount:guards.length};},
+      renderSummary(){const box=document.getElementById('turn-summary');if(!box)return;const year=Number(document.getElementById('turn-summary-year')?.value)||new Date().getFullYear(),x=this.summary(year),fmt=n=>`${n.toLocaleString('es-ES',{maximumFractionDigits:2})} h`;box.innerHTML=[['Horas de turno computadas',fmt(x.scheduled)],['Horas compensables computadas como trabajadas',fmt(x.compHoursYear)],['Festivos no laborables',String(x.nonWorkingHolidays)],['Vacaciones descontadas',fmt(x.vacationHours)],['Horas netas previstas',fmt(x.net)],['Objetivo anual',fmt(x.target)],[x.bridge<0?'Exceso sobre objetivo':'Horas pendientes',fmt(Math.abs(x.bridge))],['Días puente disponibles',`${x.bridgeAvailable} días`],['Días laborables asignados',String(x.workingDays)],['Vacaciones aplicadas',`${x.vacDays} / ${x.allowance} días`],[`Horas compensables disponibles (${(/^\d{4}-\d{2}-\d{2}$/.test(String(State.selectedDate||''))?State.selectedDate:Helpers.toDateStr(new Date()))})`,fmt(x.compAvailable)],['Importe total de guardias',`${x.guardAmount.toLocaleString('es-ES',{style:'currency',currency:'EUR'})}`]].map(([k,v])=>`<div class="bg-white border rounded-lg p-2"><div class="text-[10px] text-slate-500">${k}</div><strong class="text-sm">${v}</strong></div>`).join('');this.renderCompensationLists(year);},
+      renderCompensationLists(year){const c=this.config(),g=document.getElementById('turn-guard-list'),b=document.getElementById('turn-balance-list');if(g)g.innerHTML=c.compensatedGuards.filter(x=>String(x.date||'').startsWith(String(year))).sort((a,z)=>a.date.localeCompare(z.date)).map(x=>`<div class="flex items-center justify-between gap-2 rounded-lg border bg-white p-2 text-xs"><span>${this.esc(x.date)} · ${((x.kind||'compensada')==='festivo'?'Guardia festivo':'Guardia compens')} · ${Number(x.amount||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}${(x.kind||'compensada')==='festivo'?'':' · '+Number(x.hours||0)+' h'}</span><span class="flex gap-2"><button onclick="TurnosModule.editCompensatedGuard('${this.esc(x.id)}')" class="text-blue-700 font-semibold">Editar</button><button onclick="TurnosModule.removeCompensatedGuard('${this.esc(x.id)}')" class="text-red-600 font-semibold">Borrar</button></span></div>`).join('')||'<p class="text-[10px] text-slate-400">Sin guardias este año.</p>';if(b){const items=c.compensatedUsage.filter(x=>String(x.date||'').startsWith(String(year))).map(x=>({date:x.date,label:`${x.hours} h compensadas${x.start&&x.end?' · '+x.start+'–'+x.end:''}`,id:x.id,type:'comp'})).sort((a,z)=>a.date.localeCompare(z.date));b.innerHTML=items.map(x=>`<div class="flex items-center justify-between gap-2 rounded-lg border bg-white p-2 text-xs"><span>${this.esc(x.date)} · ${x.label}</span><button onclick="TurnosModule.removeBalanceEntry('comp','${this.esc(x.id)}')" class="text-red-600 font-semibold">Quitar</button></div>`).join('')||'<p class="text-[10px] text-slate-400">Todavía no hay horas compensables asignadas.</p>';}const bridgeBox=document.getElementById('turn-bridge-list');if(bridgeBox){const bridges=c.bridgeDays.filter(x=>String(x.date||'').startsWith(String(year))).sort((a,z)=>a.date.localeCompare(z.date));bridgeBox.innerHTML=bridges.map(x=>`<div class="flex items-center justify-between gap-2 rounded-lg border bg-white p-2 text-xs"><span>${this.esc(x.date)} · Día puente</span><button onclick="TurnosModule.removeBalanceEntry('bridge','${this.esc(x.id)}')" class="text-red-600 font-semibold">Quitar</button></div>`).join('')||'<p class="text-[10px] text-slate-400">No hay días puente asignados en este año.</p>';}} ,
+      addCompensatedGuard(){const kind=document.getElementById('turn-guard-kind')?.value||'compensada',date=document.getElementById('turn-guard-date')?.value,amount=Number(document.getElementById('turn-guard-amount')?.value),hours=kind==='festivo'?0:Number(document.getElementById('turn-guard-hours')?.value),start=document.getElementById('turn-guard-start')?.value,end=document.getElementById('turn-guard-end')?.value,day=date?new Date(date+'T12:00:00').getDay():-1,holiday=date?this.getHoliday(date):null;if(!date||!Number.isFinite(amount)||amount<0||!Number.isFinite(hours)||hours<0||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end||'')||Helpers.timeToMinutes(end)<=Helpers.timeToMinutes(start)||(kind==='compensada'&&![0,6].includes(day))||(kind==='festivo'&&!holiday)){Helpers.toast(kind==='festivo'?'Para registrar una guardia festivo, selecciona un día festivo e indica un importe y un horario válido.':'Indica un sábado o domingo, importe, horas y un horario válido para la guardia','warning');return;}const c=this.config();if(c.compensatedGuards.some(g=>g.date===date)){Helpers.toast('Ya existe una guardia registrada en esa fecha','warning');return;}c.compensatedGuards.push({id:Helpers.uid('guardia'),kind,date,amount,hours,start,end});Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast(kind==='festivo'?'Guardia festivo guardada':'Guardia compens guardada','success');},
+      editCompensatedGuard(id){const c=this.config(),g=c.compensatedGuards.find(x=>x.id===id);if(!g)return;const kind=g.kind||'compensada',date=prompt('Fecha de la guardia (AAAA-MM-DD)',g.date);if(date===null)return;const amount=prompt('Importe acordado (€)',String(g.amount));if(amount===null)return;let hours=0;if(kind==='compensada'){hours=Number(prompt('Horas a compensar',String(g.hours)));if(!Number.isFinite(hours)||hours<0){Helpers.toast('Horas no válidas','warning');return;}}const start=prompt('Inicio de guardia (HH:MM)',g.start||'08:00');if(start===null)return;const end=prompt('Fin de guardia (HH:MM)',g.end||'15:00');if(end===null)return;const holiday=this.getHoliday(date),day=new Date(date+'T12:00:00').getDay();if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number(amount)<0||!Number.isFinite(Number(amount))||(kind==='compensada'&&![0,6].includes(day))||(kind==='festivo'&&!holiday)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||Helpers.timeToMinutes(end)<=Helpers.timeToMinutes(start)){Helpers.toast('Datos de guardia no válidos','warning');return;}const previous={date:g.date,amount:g.amount,hours:g.hours,start:g.start,end:g.end};Object.assign(g,{date,amount:Number(amount),hours,start,end});if(this.hasCompensableDeficit()){Object.assign(g,previous);Helpers.toast('No se puede modificar: dejaría horas compensables ya asignadas sin saldo suficiente.','warning');return;}Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();},
+      removeCompensatedGuard(id){if(!confirm('¿Borrar esta guardia compens?'))return;const c=this.config(),previous=c.compensatedGuards;c.compensatedGuards=previous.filter(x=>x.id!==id);if(this.hasCompensableDeficit()){c.compensatedGuards=previous;Helpers.toast('No se puede borrar: hay horas compensables asignadas que dependen de esta guardia. Quita o reduce esas asignaciones primero.','warning');return;}Storage.save();this.renderSummary();},
+      addCompensatedUsage(date){date=date||State.selectedDate;if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))){Helpers.toast('Selecciona primero el día del calendario en el que quieres disfrutar las horas','warning');return;}const targetDate=String(date),c=this.config(),available=this.compensableBalanceAt(targetDate);if(available<=0){Helpers.toast('No tienes horas compensables generadas y disponibles antes de este día','warning');return;}const hours=Number(prompt(`Horas que quieres disfrutar (disponibles: ${available.toLocaleString('es-ES')} h)`,String(Math.min(available,7))));if(!Number.isFinite(hours)||hours<=0||hours>available){Helpers.toast('Número de horas no válido o superior al saldo disponible','warning');return;}const turn=this.getTurn(targetDate),schedule=turn?this.schedule(turn,targetDate):[],defaultStart=schedule[0]?.start||'08:00',start=prompt('Hora de inicio de la compensación (HH:MM). La hora de fin se calculará automáticamente.',defaultStart);if(start===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)){Helpers.toast('La hora de inicio no es válida','warning');return;}const startMinutes=Helpers.timeToMinutes(start),endMinutes=startMinutes+Math.round(hours*60);if(endMinutes>24*60){Helpers.toast('La franja compensada no puede terminar al día siguiente','warning');return;}const end=String(Math.floor(endMinutes/60)).padStart(2,'0')+':'+String(endMinutes%60).padStart(2,'0');if(schedule.length&&!schedule.some(p=>startMinutes>=Helpers.timeToMinutes(p.start)&&endMinutes<=Helpers.timeToMinutes(p.end))){Helpers.toast('La franja calculada debe quedar dentro de uno de los tramos del turno. Ajusta la hora de inicio o las horas a compensar.','warning');return;}const usage={id:Helpers.uid('compuso'),date:targetDate,hours,start,end};c.compensatedUsage.push(usage);if(this.hasCompensableDeficit()){c.compensatedUsage=c.compensatedUsage.filter(x=>x.id!==usage.id);Helpers.toast('No se puede asignar: esa reserva dejaría otras horas compensables ya asignadas sin saldo.','warning');return;}Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast(`Horas compensables asignadas de ${start} a ${end}`,'success');},
+      addBridgeDay(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))){Helpers.toast('Selecciona primero un día del calendario','warning');return;}const selectedYear=Number(date.slice(0,4)),x=this.summary(selectedYear);if(x.bridgeAvailable<=0){Helpers.toast('No tienes días puente acumulados disponibles','warning');return;}const c=this.config();if(c.bridgeDays.some(v=>v.date===date)){Helpers.toast('Ya hay un día puente asignado a esa fecha','warning');return;}const type=this.getTurn(date),hours=type?this.duration(type,date)/60:0;if(!hours){Helpers.toast('Selecciona una fecha que tenga un turno asignado','warning');return;}c.bridgeDays.push({id:Helpers.uid('puente'),date,hours});Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast('Día puente asignado','success');},
+      removeBalanceEntry(type,id){const c=this.config();if(type==='comp')c.compensatedUsage=c.compensatedUsage.filter(x=>x.id!==id);else c.bridgeDays=c.bridgeDays.filter(x=>x.id!==id);Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();},
+    };
+
     const SettingsModule = {
-      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');this.loadCameras(false);NFCModule.refreshSettingsUI();},
+      open(){const modal=document.getElementById('settings-modal');if(!modal)return;const ret=document.getElementById('settings-expense-retention');const oldRet=document.getElementById('expense-photo-retention');if(ret&&oldRet)ret.value=oldRet.value||'none';const theme=document.getElementById('settings-theme-pref');if(theme)theme.value=localStorage.getItem('mpro-theme')||'light';modal.classList.remove('hidden');this.loadCameras(false);NFCModule.refreshSettingsUI();TurnosModule.renderSettings();},
       close(){document.getElementById('settings-modal')?.classList.add('hidden');},
       async loadCameras(forcePermission=false){
         const select=document.getElementById('settings-camera-pref'),status=document.getElementById('settings-camera-status');if(!select)return;
@@ -7186,7 +7357,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       buildHoursAndTravelRows() {
-        const sortedJobs = [...State.jobs].sort((a, b) =>
+        const sortedJobs = State.jobs.filter(job => !TurnosModule.excludesTaskHours(job.date)).sort((a, b) =>
           (a.date || '').localeCompare(b.date || '') ||
           (a.startTime || '').localeCompare(b.startTime || '')
         );
@@ -7435,6 +7606,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             State.notesCurrentTechnician = String(data.notesCurrentTechnician || '');
             State.expenses = Array.isArray(data.expenses) ? data.expenses : [];
             State.notifications = Array.isArray(data.notifications) ? data.notifications : [];
+            State.turnConfig = data.turnConfig && typeof data.turnConfig === 'object' ? data.turnConfig : null;
             State.orderQuantities = data.orderQuantities || {};
             State.soundEnabled = data.soundEnabled !== false;
             if (data.analytics) {
@@ -8108,7 +8280,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     };
 
     const VersionModule = {
-      current: '2.6.8',
+      current: '2.7.0',
       async check() {
         const label=document.getElementById('backup-version-label'); if(label) label.textContent='Versión '+this.current;
         if (!/^https?:$/.test(location.protocol)) return;
