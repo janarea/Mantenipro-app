@@ -3851,8 +3851,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             palette = 'bg-rose-50 border-l-4 border-rose-500 text-rose-950 border border-rose-200';
           }
 
-          const widthCss = `calc((100% - 68px) / ${b.cols} - 2px)`;
-          const leftCss = `calc(62px + (100% - 68px) * ${b.col} / ${b.cols})`;
+          const widthCss = `calc((100% - 60px) / ${b.cols} - 2px)`;
+          const leftCss = `calc(54px + (100% - 60px) * ${b.col} / ${b.cols})`;
           const style = `top:${b.topPx}px;height:${b.heightPx}px;left:${leftCss};right:auto;width:${widthCss};`;
           const range = `${job.startTime}-${job.endTime}`;
           const tip = esc(`${range} · ${jobType} · ${unitLabel}${addressLabel ? ' · ' + addressLabel : ''}`);
@@ -4128,9 +4128,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const recentEquipmentJobs = job.instId ? State.jobs.filter(j => j.instId === job.instId && j.id !== job.id).sort((a,b)=>`${b.date||''} ${b.startTime||''}`.localeCompare(`${a.date||''} ${a.startTime||''}`)).slice(0,10) : [];
         const recentEquipmentHTML = recentEquipmentJobs.length ? recentEquipmentJobs.map(j=>`<button type="button" onclick="document.getElementById('job-detail-modal')?.remove();JobsModule.openDetail('${esc(j.id)}',JobsModule.detailReturnContext)" class="w-full text-left rounded-lg border border-slate-200 p-2.5 hover:bg-blue-50"><div class="flex items-center justify-between gap-2"><strong class="text-xs">${esc(Helpers.resolveJobType(j))}</strong><span class="text-[10px] text-slate-500">${esc(Helpers.formatDateShort(j.date))} · ${esc(j.startTime||'')}–${esc(j.endTime||'')}</span></div><p class="text-[11px] text-slate-600 mt-1">${esc(j.notes||'Sin descripción')}</p><span class="text-[10px] font-semibold">${esc(j.status||'')}</span></button>`).join('') : '<p class="text-xs text-slate-400">No hay otras intervenciones registradas para este equipo.</p>';
         const completed = Helpers.isJobCompleted(job);
-        const records = this.ensureInterventionRecords(job);
-        const sessions = [{ date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, label: 'Primera intervención', index: -1, description: records.find(r=>r.sessionId==='initial')?.description || job.notes || '', workedMinutes: records.find(r=>r.sessionId==='initial')?.workedMinutes || 0 }]
-          .concat((Array.isArray(job.calendarEntries) ? job.calendarEntries : []).map((entry, index) => { const r=records.find(x=>x.sessionId===entry.sessionId); return { ...entry, label: entry.calendarEntryType || 'Reanudación', index, description:r?.description ?? entry.notes ?? '', workedMinutes:r?.workedMinutes ?? entry.workedMinutes ?? 0 }; }))
+        const sessions = [{ date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, label: 'Primera intervención', index: -1 }]
+          .concat((Array.isArray(job.calendarEntries) ? job.calendarEntries : []).map((entry, index) => ({ ...entry, label: entry.calendarEntryType || 'Reanudación', index })))
           .sort((a,b) => `${b.date || ''} ${b.startTime || ''}`.localeCompare(`${a.date || ''} ${a.startTime || ''}`));
         const statusClass = completed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : job.status === 'Pausada' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
         const ov = document.createElement('div'); ov.id = 'job-detail-modal';
@@ -4147,7 +4146,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
           <div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Fotografías de esta tarea</h3><div id="job-detail-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div></div>
           <div class="border-t border-slate-200 my-3"></div><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones</h3><span class="text-[10px] text-slate-500">${sessions.length} sesión(es)</span></div>
-          <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span>${session.description ? `<span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-wrap">${esc(session.description)}</span>` : ''}<span class="block text-[10px] text-slate-500 mt-1">Tiempo trabajado: ${Math.floor((Number(session.workedMinutes)||0)/60)} h ${Math.round((Number(session.workedMinutes)||0)%60)} min</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
+          <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
           <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
         </div>`;
@@ -4172,16 +4171,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       openInterventionDetail(jobId, entryIndex) {
         const job = State.jobs.find(j => j.id === jobId); if (!job) return;
-        const entry = entryIndex < 0 ? { date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, calendarEntryType: 'Primera intervención', sessionId:'initial', notes:job.notes||'' } : (job.calendarEntries || [])[entryIndex];
+        const entry = entryIndex < 0 ? { date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, calendarEntryType: 'Primera intervención' } : (job.calendarEntries || [])[entryIndex];
         if (!entry) return;
-        const record = (Array.isArray(job.interventionRecords)?job.interventionRecords:[]).find(r=>r.sessionId===(entry.sessionId||(entryIndex<0?'initial':null)));
-        const description = record?.description ?? entry.notes ?? (entryIndex<0?job.notes:'');
-        const workedMinutes = Number(record?.workedMinutes ?? entry.workedMinutes ?? 0);
         const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
         const completed = ['Completada','Completado'].includes(String(entry.calendarStatus || ''));
         const ov = document.createElement('div'); ov.id = 'job-intervention-modal';
         ov.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:14px';
-        ov.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:430px;background:#fff;border-radius:18px;padding:18px"><div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base">Detalle de intervención</h3><button type="button" onclick="document.getElementById('job-intervention-modal').remove()" class="text-xl">×</button></div><div class="mt-4 space-y-3"><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(entry.calendarEntryType || 'Primera intervención')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm">${esc(Helpers.formatDateShort(entry.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm">${esc(entry.startTime || '')} – ${esc(entry.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">ESTADO</div><div class="text-sm font-semibold">${completed ? 'Completada' : esc(entry.calendarStatus || job.status || 'Pendiente')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">TIEMPO TRABAJADO</div><div class="text-sm">${Math.floor(workedMinutes/60)} h ${Math.round(workedMinutes%60)} min</div></div><div><div class="text-[10px] text-slate-500 font-semibold">DESCRIPCIÓN DE ESTA INTERVENCIÓN</div><div class="text-sm whitespace-pre-wrap">${esc(description || 'Sin descripción registrada.')}</div></div></div><div class="flex gap-2 mt-5">${entryIndex >= 0 ? `<button type="button" onclick="JobsModule.deleteCalendarEntry('${esc(job.id)}',${entryIndex})" class="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 text-sm font-semibold">Eliminar</button>` : ''}<button type="button" onclick="document.getElementById('job-intervention-modal').remove();JobsModule.openDetail('${esc(job.id)}',JobsModule.detailReturnContext)" class="flex-1 px-3 py-2 rounded-xl border text-sm">Volver</button><button type="button" onclick="document.getElementById('job-intervention-modal').remove();${entryIndex < 0 ? `JobsModule.openModal('${esc(job.id)}')` : `JobsModule.openCalendarEntryEditor('${esc(job.id)}',${entryIndex})`}" class="flex-1 px-3 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold">Editar intervención</button></div></div>`;
+        ov.innerHTML = `<div role="dialog" aria-modal="true" style="width:100%;max-width:430px;background:#fff;border-radius:18px;padding:18px"><div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base">Detalle de intervención</h3><button type="button" onclick="document.getElementById('job-intervention-modal').remove()" class="text-xl">×</button></div><div class="mt-4 space-y-3"><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(entry.calendarEntryType || 'Primera intervención')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm">${esc(Helpers.formatDateShort(entry.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm">${esc(entry.startTime || '')} – ${esc(entry.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">ESTADO</div><div class="text-sm font-semibold">${completed ? 'Completada' : esc(entry.calendarStatus || job.status || 'Pendiente')}</div></div></div><div class="flex gap-2 mt-5">${entryIndex >= 0 ? `<button type="button" onclick="JobsModule.deleteCalendarEntry('${esc(job.id)}',${entryIndex})" class="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 text-sm font-semibold">Eliminar</button>` : ''}<button type="button" onclick="document.getElementById('job-intervention-modal').remove();JobsModule.openDetail('${esc(job.id)}',JobsModule.detailReturnContext)" class="flex-1 px-3 py-2 rounded-xl border text-sm">Volver</button><button type="button" onclick="document.getElementById('job-intervention-modal').remove();${entryIndex < 0 ? `JobsModule.openModal('${esc(job.id)}')` : `JobsModule.openCalendarEntryEditor('${esc(job.id)}',${entryIndex})`}" class="flex-1 px-3 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold">Editar intervención</button></div></div>`;
         document.body.appendChild(ov); ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
       },
 
@@ -4699,7 +4695,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           durationMinutes: Math.max(1, Helpers.timeToMinutes(document.getElementById('job-end').value)-Helpers.timeToMinutes(startVal)),
           status,
           calendarEntries: existing && Array.isArray(existing.calendarEntries) ? existing.calendarEntries : [],
-          interventionRecords: existing && Array.isArray(existing.interventionRecords) ? existing.interventionRecords : [],
           originalCalendarStatus: status === 'Completada' ? 'Completada' : status === 'Pausada' ? 'Pausada' : (existing?.originalCalendarStatus || null),
           workSessions,
           activeWorkStartedAt,
@@ -4778,96 +4773,69 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         Helpers.toast('Tarea iniciada', 'success');
       },
 
-      ensureInterventionRecords(job) {
-        job.calendarEntries = Array.isArray(job.calendarEntries) ? job.calendarEntries : [];
-        job.interventionRecords = Array.isArray(job.interventionRecords) ? job.interventionRecords : [];
-        if (!job.interventionRecords.length) {
-          const firstId = 'initial';
-          job.interventionRecords.push({sessionId:firstId,date:job.date,startTime:job.startTime,endTime:job.endTime,description:job.notes||'',workedMinutes:0,status:job.originalCalendarStatus||job.status||'Pendiente',calendarEntryType:'Primera intervención'});
-          job.calendarEntries.forEach((entry,index) => {
-            const sid=entry.sessionId||`legacy-${index}`; entry.sessionId=sid;
-            job.interventionRecords.push({sessionId:sid,date:entry.date,startTime:entry.startTime,endTime:entry.endTime,description:entry.notes||'',workedMinutes:Number(entry.workedMinutes)||0,status:entry.calendarStatus||'Pendiente',calendarEntryType:entry.calendarEntryType||'Reanudación'});
-          });
-        }
-        return job.interventionRecords;
-      },
-
       pause(jobId) {
         const job = State.jobs.find(j => j.id === jobId);
         if (!job || Helpers.isJobCompleted(job) || job.status === 'Pausada') return;
         const reason = window.prompt('Motivo de la pausa (opcional):', job.pauseReason || '') || '';
-        const now = new Date();
-        const nowIso = now.toISOString();
-        const records = this.ensureInterventionRecords(job);
-        const record = records[records.length - 1];
-        if (!job.activeWorkStartedAt) job.activeWorkStartedAt = nowIso;
-        const started = Date.parse(job.activeWorkStartedAt);
-        const minutes = Number.isFinite(started) ? Math.max(0, Math.round((now.getTime()-started)/60000)) : 0;
+        const now = new Date().toISOString();
+        if (!job.activeWorkStartedAt) job.activeWorkStartedAt = now;
         job.workSessions = Array.isArray(job.workSessions) ? job.workSessions : [];
-        job.workSessions.push({ start: job.activeWorkStartedAt, end: nowIso, sessionId: record.sessionId });
-        record.workedMinutes = (Number(record.workedMinutes)||0) + minutes;
-        record.description = job.notes || record.description || '';
-        record.endTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-        record.status = 'Pausada';
-        if (record.sessionId === 'initial') {
-          job.endTime = record.endTime;
-          job.originalCalendarStatus = 'Pausada';
-        } else {
-          const entry = job.calendarEntries.find(x => x.sessionId === record.sessionId);
-          if (entry) { entry.endTime=record.endTime; entry.notes=record.description; entry.workedMinutes=record.workedMinutes; entry.calendarStatus='Pausada'; }
-        }
-        job.notes = '';
+        job.workSessions.push({ start: job.activeWorkStartedAt, end: now });
         job.activeWorkStartedAt = null;
         job.status = 'Pausada';
-        job.pausedAt = nowIso;
+        if (Array.isArray(job.calendarEntries) && job.calendarEntries.length) {
+          job.calendarEntries.forEach(entry => { entry.calendarStatus = 'Pausada'; });
+          const lastEntry = job.calendarEntries[job.calendarEntries.length - 1];
+          const pausedDate = new Date(now);
+          if (Helpers.toDateStr(pausedDate) === lastEntry.date) {
+            lastEntry.endTime = `${String(pausedDate.getHours()).padStart(2, '0')}:${String(pausedDate.getMinutes()).padStart(2, '0')}`;
+          }
+        }
+        job.originalCalendarStatus = 'Pausada';
+        job.pausedAt = now;
         job.pauseReason = reason;
         job.reminder = 'none';
         Storage.save(); UI.refreshAll();
-        Helpers.toast('Intervención pausada. Puedes reanudarla cuando quieras.', 'success');
+        Helpers.toast('Tarea pausada. Puedes reanudarla otro día.', 'success');
       },
 
       resume(jobId) {
         const job = State.jobs.find(j => j.id === jobId);
-        if (!job || job.status !== 'Pausada' || Helpers.isJobCompleted(job)) return;
+        if (!job || job.status !== 'Pausada') return;
+
         const now = new Date();
         const resumeDate = Helpers.toDateStr(now);
         const resumeTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const currentMinutes = Helpers.timeToMinutes(resumeTime);
         const resumeEnd = Helpers.minutesToTime(Math.min(currentMinutes + 60, 23 * 60 + 59));
-        const records = this.ensureInterventionRecords(job);
-        const sessionId = Helpers.uid('session');
-        const entry = {
-          date: resumeDate, startTime: resumeTime, endTime: resumeEnd,
-          calendarEntryType: 'Reanudación', calendarStatus: 'En curso',
-          sessionId, startedAt: now.toISOString(), createdAt: now.toISOString(),
-          notes: '', workedMinutes: 0
-        };
-        job.calendarEntries.push(entry);
-        records.push({sessionId,date:resumeDate,startTime:resumeTime,endTime:resumeEnd,description:'',workedMinutes:0,status:'En curso',calendarEntryType:'Reanudación'});
-        job.notes = '';
+
+        // La cita original conserva el estado de pausa; la nueva cita queda ligada al mismo trabajo.
+        job.originalCalendarStatus = job.originalCalendarStatus || 'Pausada';
+        job.calendarEntries = Array.isArray(job.calendarEntries) ? job.calendarEntries : [];
+        job.calendarEntries.push({
+          date: resumeDate,
+          startTime: resumeTime,
+          endTime: resumeEnd,
+          calendarEntryType: 'Reanudación',
+          calendarStatus: 'En curso',
+          sessionId: Helpers.uid('session'),
+          startedAt: now.toISOString(),
+          createdAt: now.toISOString()
+        });
         job.status = 'En curso';
         job.activeWorkStartedAt = now.toISOString();
         job.pausedAt = null;
         job.pauseReason = '';
         Storage.save(); UI.refreshAll();
-        Helpers.toast('Tarea reanudada. Se ha creado una intervención nueva e independiente.', 'success');
+        Helpers.toast('Tarea reanudada y nueva entrada añadida al calendario', 'success');
       },
 
       quickComplete(jobId) {
         const job = State.jobs.find(j => j.id === jobId);
         if (!job) return;
         if (job.activeWorkStartedAt) {
-          const completedAt = new Date();
-          const records = this.ensureInterventionRecords(job);
-          const record = records[records.length - 1];
-          const started = Date.parse(job.activeWorkStartedAt);
-          const minutes = Number.isFinite(started) ? Math.max(0, Math.round((completedAt.getTime()-started)/60000)) : 0;
           job.workSessions = Array.isArray(job.workSessions) ? job.workSessions : [];
-          job.workSessions.push({ start: job.activeWorkStartedAt, end: completedAt.toISOString(), sessionId: record.sessionId });
-          record.workedMinutes = (Number(record.workedMinutes)||0) + minutes;
-          record.description = job.notes || record.description || '';
-          record.endTime = `${String(completedAt.getHours()).padStart(2,'0')}:${String(completedAt.getMinutes()).padStart(2,'0')}`;
-          record.status = 'Completada';
+          job.workSessions.push({ start: job.activeWorkStartedAt, end: new Date().toISOString() });
           job.activeWorkStartedAt = null;
         }
         job.status = 'Completada';
@@ -5732,7 +5700,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       editDaySchedule(date){const type=this.getTurn(date);if(!type){Helpers.toast('No hay ningún turno asignado a este día','warning');return;}const current=this.schedule(type,date),ask=(label,value)=>prompt(`${label} (formato HH:MM)`,value||'');const parts=[];for(let i=0;i<(type==='split'?2:1);i++){const start=ask(type==='split'?`Inicio tramo ${i+1}`:'Hora de inicio',current[i]?.start);if(start===null)return;const end=ask(type==='split'?`Fin tramo ${i+1}`:'Hora de fin',current[i]?.end);if(end===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||Helpers.timeToMinutes(end)<=Helpers.timeToMinutes(start)){Helpers.toast('Horario no válido. Comprueba las horas introducidas.','warning');return;}parts.push({start,end});}if(type==='split'&&Helpers.timeToMinutes(parts[1].start)<Helpers.timeToMinutes(parts[0].end)){Helpers.toast('El segundo tramo debe comenzar después del primero','warning');return;}const c=this.config(),assignment=this.assignmentForDate(date);c.dayOverrides[date]={type,parts,assignmentId:assignment?.id||null};Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();Helpers.toast('Horario de este día actualizado','success');},
       resetDaySchedule(date){const c=this.config();if(!c.dayOverrides[date])return;delete c.dayOverrides[date];Storage.save();this.renderSummary();CalendarModule.renderMonth();CalendarModule.renderDayTimeline();},
       calendarMarker(date){const type=this.getTurn(date),c=this.config(),parts=[];if(type){const x=this.TYPES[type],holiday=this.getHoliday(date),hours=this.scheduleLabel(type,date);parts.push(`<i title="${holiday?'Festivo trabajado · ':''}Turno: ${x.label} · ${hours}" aria-label="Turno ${x.label} ${hours}" style="display:inline-block;width:7px;height:7px;border-radius:50%;${x.css};flex:none"></i>`);}if(c.compensatedGuards.some(x=>x.date===date))parts.push('<i title="Guardia" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#0d9488;flex:none"></i>');if(c.compensatedUsage.some(x=>x.date===date))parts.push('<i title="Horas compensables disfrutadas" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#14b8a6;flex:none"></i>');if(c.bridgeDays.some(x=>x.date===date))parts.push('<i title="Día puente" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6366f1;flex:none"></i>');return parts.join('');},
-      timelineBlocks(date,pxPerMin,startOfDayMins,endOfDayMins){const type=this.getTurn(date);if(!type)return '';const x=this.TYPES[type];return this.schedule(type,date).map((part)=>{const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return '';const start=Math.max(startOfDayMins,a),end=Math.min(endOfDayMins,b);if(end<=start)return '';const top=(start-startOfDayMins)*pxPerMin,height=(end-start)*pxPerMin;return `<div aria-hidden="true" title="${x.label}: ${part.start}–${part.end}" style="position:absolute;left:54px;width:4px;top:${top}px;height:${height}px;box-sizing:border-box;background:${x.color};border-radius:3px;z-index:2;pointer-events:none"></div>`;}).join('');},
+      timelineBlocks(date,pxPerMin,startOfDayMins,endOfDayMins){const type=this.getTurn(date);if(!type)return '';const x=this.TYPES[type];return this.schedule(type,date).map((part,i)=>{const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return '';const start=Math.max(startOfDayMins,a),end=Math.min(endOfDayMins,b);if(end<=start)return '';const top=(start-startOfDayMins)*pxPerMin,height=(end-start)*pxPerMin;return `<div aria-hidden="true" title="${x.label}: ${part.start}–${part.end}" style="position:absolute;left:54px;right:6px;top:${top}px;height:${height}px;box-sizing:border-box;border-left:3px solid ${x.color};background:${x.color}14;border-radius:5px;z-index:2;pointer-events:none;padding:2px 6px;font-size:10px;color:${x.color};overflow:hidden">${i===0?`${x.label} · `:''}${part.start}–${part.end}</div>`;}).join('');},
       duration(type,date){let total=0;for(const part of this.schedule(type,date)){const a=Helpers.timeToMinutes(part.start),b=Helpers.timeToMinutes(part.end);if(a===null||b===null||b<=a)return 0;total+=b-a;}return total;},
       compensableLedger(asOfDate=null){const c=this.config(),events=[];c.compensatedGuards.filter(g=>(g.kind||'compensada')==='compensada').forEach(g=>{const d=new Date(String(g.date||'')+'T12:00:00');if(!Number.isFinite(d.getTime()))return;d.setDate(d.getDate()+1);events.push({date:Helpers.toDateStr(d),kind:0,hours:Math.max(0,Number(g.hours)||0)});});c.compensatedUsage.forEach(u=>{if(/^\d{4}-\d{2}-\d{2}$/.test(String(u.date||'')))events.push({date:u.date,kind:1,hours:Math.max(0,Number(u.hours)||0)});});events.sort((a,b)=>a.date.localeCompare(b.date)||a.kind-b.kind);let balance=0,deficit=0;for(const e of events){if(asOfDate&&e.date>asOfDate)break;if(e.kind===0)balance+=e.hours;else{balance-=e.hours;if(balance<0){deficit=Math.max(deficit,-balance);balance=0;}}}return {balance,deficit};},
       compensableBalanceAt(date){return this.compensableLedger(date).balance;},
