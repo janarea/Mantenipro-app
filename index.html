@@ -1916,6 +1916,22 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         return job && (job.status === 'Completada' || job.status === 'Realizada');
       },
 
+      // Tareas vinculadas por pausa/reanudación: cada parte es una tarea independiente.
+      hasLiveNext(job) {
+        return !!(job && job.linkNextId && State.jobs.some(j => j.id === job.linkNextId));
+      },
+
+      // Pausada y sin continuación: es la que figura como "pausada" (una sola por cadena).
+      isPausedTail(job) {
+        return !!job && job.status === 'Pausada' && !this.hasLiveNext(job);
+      },
+
+      linkedGroup(job) {
+        if (!job) return [];
+        if (!job.linkGroupId) return [job];
+        return State.jobs.filter(j => j.linkGroupId === job.linkGroupId).sort((a, b) => (a.linkIndex || 0) - (b.linkIndex || 0));
+      },
+
       resolveJobType(job) {
         const raw = ((job && (job.type || job.title)) || '').trim();
         const upper = raw.toUpperCase();
@@ -3431,7 +3447,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         document.getElementById('kpi-completed').textContent = completedMonth.length;
         document.getElementById('kpi-pending').textContent = pendingAll.length;
-        const pausedJobs = State.jobs.filter(j => j.status === 'Pausada');
+        const pausedJobs = State.jobs.filter(j => Helpers.isPausedTail(j));
         const pausedAlert = document.getElementById('dash-paused-alert');
         if (pausedAlert) {
           pausedAlert.classList.toggle('hidden', pausedJobs.length === 0);
@@ -3506,7 +3522,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 text-slate-800 border border-slate-200">${jobType}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : job.status === 'Pausada' ? 'bg-amber-100 text-amber-900 border border-amber-300' : isHigh ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
-                      ${job.status}
+                      ${job.status === 'Pausada' && Helpers.hasLiveNext(job) ? 'Reanudada' : job.status}
                     </span>
                     <span class="text-xs text-slate-500 font-medium">${Helpers.formatDateShort(job.date)} · ${job.startTime}-${job.endTime}</span>
                     ${jobExpTotal > 0 ? `<span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.6 py-0.2 rounded">Gasto: ${Helpers.formatCurrency(jobExpTotal)}</span>` : ''}
@@ -3515,7 +3531,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                   ${job.notes ? `<p class="text-xs text-slate-500 truncate mt-0.5">${job.notes}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-1.6 shrink-0">
-                  ${!isDone ? `<button type="button" onclick="JobsModule.quickComplete('${job.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Completar</button>` : ''}
+                  ${!isDone ? `${Helpers.hasLiveNext(job) ? '' : `<button type="button" onclick="JobsModule.quickComplete('${job.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Completar</button>`}` : ''}
                   <button type="button" onclick="JobsModule.openDetail('${job.id}')" class="px-2.5 py-1.6 rounded-lg text-xs font-semibold text-slate-600 border border-slate-200 hover:bg-slate-50">Editar</button>
                 </div>
               </div>
@@ -4025,7 +4041,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (State.jobFilter === 'Completada') list = list.filter(j => Helpers.isJobCompleted(j));
         else if (State.jobFilter === 'Pendiente') list = list.filter(j => j.status === 'Pendiente' || j.status === 'En curso');
         else if (State.jobFilter === 'En curso') list = list.filter(j => j.status === 'En curso');
-        else if (State.jobFilter === 'Pausada') list = list.filter(j => j.status === 'Pausada');
+        else if (State.jobFilter === 'Pausada') list = list.filter(j => Helpers.isPausedTail(j));
         else if (State.jobFilter === 'Alta') list = list.filter(j => j.priority === 'Alta' || j.priority === 'Urgente');
 
         if (query) {
@@ -4071,7 +4087,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                   <div class="flex items-center gap-1.6 flex-wrap">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 text-slate-800 border border-slate-200">${jobType}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : job.status === 'Pausada' ? 'bg-amber-100 text-amber-900 border border-amber-300' : isHigh ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
-                      ${job.status}
+                      ${job.status === 'Pausada' && Helpers.hasLiveNext(job) ? 'Reanudada' : job.status}
                     </span>
                     <span class="text-xs font-semibold text-slate-600">${Helpers.formatDateShort(job.date)}</span>
                   </div>
@@ -4092,7 +4108,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                 </p>
 
                 ${job.notes ? `<p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mt-2 whitespace-pre-line">${job.notes}</p>` : ''}
-                ${job.status === 'Pausada' ? `<div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"><strong>Tarea pausada</strong>${job.pauseReason ? ` · ${job.pauseReason}` : ''}${job.pausedAt ? `<div class="text-[11px] mt-0.5">Desde ${new Date(job.pausedAt).toLocaleString('es-ES')}</div>` : ''}</div>` : ''}
+                ${Helpers.isPausedTail(job) ? `<div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"><strong>Tarea pausada</strong>${job.pauseReason ? ` · ${job.pauseReason}` : ''}${job.pausedAt ? `<div class="text-[11px] mt-0.5">Desde ${new Date(job.pausedAt).toLocaleString('es-ES')}</div>` : ''}</div>` : ''}
+                ${this.linkInfoHTML(job)}
                 ${(job.workSessions?.length || job.activeWorkStartedAt) ? `<p class="text-[11px] text-slate-500 mt-2">Tiempo efectivo registrado: <strong>${Helpers.formatMinutes(this.getWorkedMinutes(job))}</strong> · ${job.workSessions?.length || 0} ${((job.workSessions?.length || 0) === 1 ? 'sesión' : 'sesiones')}</p>` : ''}
                 ${matsHTML ? `<div class="flex flex-wrap gap-1.6 mt-2.5">${matsHTML}</div>` : ''}
                 ${expHTML ? `<div class="flex flex-wrap gap-1.6 mt-2">${expHTML}</div>` : ''}
@@ -4101,7 +4118,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
               <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
                 <div>
                   ${!isDone ? `
-                    ${job.status === 'Pausada' ? `<button type="button" onclick="JobsModule.resume('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-blue-700 hover:bg-blue-800 text-white">Reanudar</button>` : job.status === 'En curso' ? `<button type="button" onclick="JobsModule.pause('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white">Pausar</button>` : `<button type="button" onclick="JobsModule.start('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Iniciar</button>`}
+                    ${job.status === 'Pausada' && Helpers.hasLiveNext(job) ? `<span class="text-[11px] font-medium text-amber-700">Reanudada en la parte siguiente</span>` : Helpers.isPausedTail(job) ? `<button type="button" onclick="JobsModule.resume('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-blue-700 hover:bg-blue-800 text-white">Reanudar</button>` : job.status === 'En curso' ? `<button type="button" onclick="JobsModule.pause('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white">Pausar</button>` : `<button type="button" onclick="JobsModule.start('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Iniciar</button>`}
                     <button type="button" onclick="JobsModule.quickComplete('${job.id}')" class="px-3 py-1.6 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Completar</button>
                   ` : `<span class="text-[11px] font-medium text-emerald-700">${job.stockDeducted ? 'Stock descontado' : 'Completada'}</span>`}
                 </div>
@@ -4137,6 +4154,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         ov.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto';
         ov.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Detalle de tarea" style="background:#fff;border-radius:18px;width:100%;max-width:650px;max-height:95vh;overflow:auto;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.25)">
           <div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="text-xs uppercase tracking-wide font-bold text-slate-500">${esc(Helpers.resolveJobType(job))}</div><h2 class="text-xl font-bold text-slate-900 mt-1">${esc(Helpers.resolveJobType(job))}</h2></div><span class="px-2.5 py-1 rounded-full border text-xs font-semibold ${statusClass}">${esc(job.status || 'Completada')}</span></div>
+          ${this.linkDetailHTML(job)}
           <div class="border-t border-slate-200 my-3"></div>
           <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Datos de la instalación</h3>
           <div class="rounded-xl bg-slate-50 p-3"><div class="font-bold text-sm">${esc(inst?.unit || job.unitName || 'Unidad no asignada')}</div><div class="text-xs text-slate-600 mt-1">${esc(inst?.address || job.address || 'Dirección no indicada')}</div></div>
@@ -4149,11 +4167,27 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="border-t border-slate-200 my-3"></div><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones</h3><span class="text-[10px] text-slate-500">${sessions.length} sesión(es)</span></div>
           <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span>${session.description ? `<span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-wrap">${esc(session.description)}</span>` : ''}<span class="block text-[10px] text-slate-500 mt-1">Tiempo trabajado: ${Math.floor((Number(session.workedMinutes)||0)/60)} h ${Math.round((Number(session.workedMinutes)||0)%60)} min</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
-          <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${job.status === 'Pausada' ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
+          <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${Helpers.isPausedTail(job) ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
         </div>`;
         document.body.appendChild(ov);
         PhotoManager.render('jobs',job.id,'job-detail-photo-gallery',false,false);
         ov.addEventListener('click', e => { if (e.target === ov) this.closeDetail(); });
+      },
+
+      linkInfoHTML(job) {
+        const group = Helpers.linkedGroup(job);
+        if (group.length < 2) return '';
+        const idx = group.findIndex(j => j.id === job.id) + 1;
+        const total = group.reduce((sum, j) => sum + this.getWorkedMinutes(j), 0);
+        return `<p class="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-lg p-2 mt-2">Tarea vinculada · parte ${idx} de ${group.length} · Tiempo total registrado: <strong>${Helpers.formatMinutes(total)}</strong></p>`;
+      },
+
+      linkDetailHTML(job) {
+        const group = Helpers.linkedGroup(job);
+        if (group.length < 2) return '';
+        const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        const total = group.reduce((sum, j) => sum + this.getWorkedMinutes(j), 0);
+        return `<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 mt-3"><div class="text-xs font-bold text-indigo-900">Tarea vinculada · ${group.length} partes · Tiempo total registrado: ${Helpers.formatMinutes(total)}</div><div class="mt-2 space-y-1">${group.map((j, i) => `<button type="button" onclick="document.getElementById('job-detail-modal')?.remove();JobsModule.openDetail('${esc(j.id)}',JobsModule.detailReturnContext)" class="w-full text-left rounded-lg border ${j.id === job.id ? 'border-indigo-400 bg-white' : 'border-indigo-100 bg-white/60'} p-2 text-xs flex items-center justify-between gap-2"><span>Parte ${i + 1} · ${esc(Helpers.formatDateShort(j.date))} ${esc(j.startTime)}–${esc(j.endTime)}</span><span class="font-semibold">${esc(j.status === 'Pausada' && Helpers.hasLiveNext(j) ? 'Reanudada' : j.status)}</span></button>`).join('')}</div></div>`;
       },
 
       generatePDFReport(jobId) {
@@ -4717,7 +4751,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           // Conservar los adjuntos al guardar una edición: PhotoManager guarda
           // los blobs en IndexedDB y sus metadatos dentro de la tarea.
           photos: existing && Array.isArray(existing.photos) ? existing.photos : [],
-          stockDeducted
+          stockDeducted,
+          linkGroupId: existing?.linkGroupId || null,
+          linkPrevId: existing?.linkPrevId || null,
+          linkNextId: existing?.linkNextId || null,
+          linkIndex: existing?.linkIndex || null
         };
 
         if (status === 'Pausada') {
@@ -4747,6 +4785,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         }
 
         payload.materials.forEach(m => { m.pendingNfcQty = 0; });
+        if (status === 'Completada') this.completeLinkedGroup(payload);
         ExpensesModule.syncJobExpenses(payload);
 
         this.nfcPendingAdjustments = []; // La tarea y el descuento NFC quedan confirmados.
@@ -4800,7 +4839,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const nowIso = now.toISOString();
         const records = this.ensureInterventionRecords(job);
         const record = records[records.length - 1];
-        if (!job.activeWorkStartedAt) job.activeWorkStartedAt = nowIso;
+        if (!job.activeWorkStartedAt) {
+          // Sin cronómetro en marcha: cuenta desde la hora de inicio programada si es hoy y ya ha pasado.
+          const planned = job.date === Helpers.toDateStr(now) && job.startTime ? new Date(`${job.date}T${job.startTime}:00`) : null;
+          job.activeWorkStartedAt = (planned && !Number.isNaN(planned.getTime()) && planned <= now) ? planned.toISOString() : nowIso;
+        }
         const started = Date.parse(job.activeWorkStartedAt);
         const minutes = Number.isFinite(started) ? Math.max(0, Math.round((now.getTime()-started)/60000)) : 0;
         job.workSessions = Array.isArray(job.workSessions) ? job.workSessions : [];
@@ -4810,7 +4853,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         record.endTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         record.status = 'Pausada';
         if (record.sessionId === 'initial') {
-          job.endTime = record.endTime;
+          if (job.date === Helpers.toDateStr(now)) {
+            const sm = Helpers.timeToMinutes(job.startTime), em = Helpers.timeToMinutes(record.endTime);
+            job.endTime = (sm !== null && em !== null && em <= sm) ? Helpers.minutesToTime(Math.min(sm + 1, 23 * 60 + 59)) : record.endTime;
+          }
           job.originalCalendarStatus = 'Pausada';
         } else {
           const entry = job.calendarEntries.find(x => x.sessionId === record.sessionId);
@@ -4828,29 +4874,54 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       resume(jobId) {
         const job = State.jobs.find(j => j.id === jobId);
-        if (!job || job.status !== 'Pausada' || Helpers.isJobCompleted(job)) return;
+        if (!job || job.status !== 'Pausada' || Helpers.isJobCompleted(job) || Helpers.hasLiveNext(job)) return;
         const now = new Date();
-        const resumeDate = Helpers.toDateStr(now);
-        const resumeTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const currentMinutes = Helpers.timeToMinutes(resumeTime);
-        const resumeEnd = Helpers.minutesToTime(Math.min(currentMinutes + 60, 23 * 60 + 59));
-        const records = this.ensureInterventionRecords(job);
-        const sessionId = Helpers.uid('session');
-        const entry = {
-          date: resumeDate, startTime: resumeTime, endTime: resumeEnd,
-          calendarEntryType: 'Reanudación', calendarStatus: 'En curso',
-          sessionId, startedAt: now.toISOString(), createdAt: now.toISOString(),
-          notes: '', workedMinutes: 0
+        const nowIso = now.toISOString();
+        const startTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const endTime = Helpers.minutesToTime(Math.min(Helpers.timeToMinutes(startTime) + 60, 23 * 60 + 59));
+        // La parte anterior queda cerrada con su tiempo; la nueva es una tarea independiente vinculada.
+        const groupId = job.linkGroupId || job.id;
+        job.linkGroupId = groupId;
+        job.linkIndex = job.linkIndex || 1;
+        const next = {
+          id: Helpers.uid('job'), createdAt: nowIso, updatedAt: nowIso,
+          type: job.type, title: job.title, instId: job.instId, unitName: job.unitName,
+          createInstallationFiche: Boolean(job.createInstallationFiche),
+          date: Helpers.toDateStr(now), startTime, endTime, durationMinutes: 60,
+          status: 'En curso', calendarEntries: [], interventionRecords: [], originalCalendarStatus: null,
+          workSessions: [], activeWorkStartedAt: nowIso, pauseReason: '', pausedAt: null, completedAt: null,
+          priority: job.priority, reminder: 'none', notified: false, notifiedKeys: [], snoozeUntil: null,
+          notes: '', materials: [], expenses: [], photos: [], stockDeducted: false,
+          linkGroupId: groupId, linkPrevId: job.id, linkNextId: null, linkIndex: job.linkIndex + 1
         };
-        job.calendarEntries.push(entry);
-        records.push({sessionId,date:resumeDate,startTime:resumeTime,endTime:resumeEnd,description:'',workedMinutes:0,status:'En curso',calendarEntryType:'Reanudación'});
-        job.notes = '';
-        job.status = 'En curso';
-        job.activeWorkStartedAt = now.toISOString();
-        job.pausedAt = null;
-        job.pauseReason = '';
+        job.linkNextId = next.id;
+        State.jobs.push(next);
         Storage.save(); UI.refreshAll();
-        Helpers.toast('Tarea reanudada. Se ha creado una intervención nueva e independiente.', 'success');
+        Helpers.toast(`Tarea reanudada: parte ${next.linkIndex} creada y vinculada a la anterior`, 'success');
+      },
+
+      // Al completar cualquier parte de una cadena vinculada se completan todas.
+      completeLinkedGroup(job) {
+        if (!job || !job.linkGroupId) return;
+        const nowIso = new Date().toISOString();
+        State.jobs.forEach(j => {
+          if (j.id === job.id || j.linkGroupId !== job.linkGroupId || Helpers.isJobCompleted(j)) return;
+          if (j.activeWorkStartedAt) {
+            j.workSessions = Array.isArray(j.workSessions) ? j.workSessions : [];
+            j.workSessions.push({ start: j.activeWorkStartedAt, end: nowIso });
+            j.activeWorkStartedAt = null;
+          }
+          j.status = 'Completada';
+          j.completedAt = j.completedAt || nowIso;
+          j.pausedAt = null;
+          j.originalCalendarStatus = 'Completada';
+          (j.calendarEntries || []).forEach(e => { e.calendarStatus = 'Completada'; });
+          (j.interventionRecords || []).forEach(r => { r.status = 'Completada'; });
+          if (!j.stockDeducted && Array.isArray(j.materials) && j.materials.length) {
+            this.deductStock(j.materials);
+            j.stockDeducted = true;
+          }
+        });
       },
 
       quickComplete(jobId) {
@@ -4882,10 +4953,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         } else {
           job.originalCalendarStatus = 'Completada';
         }
+        if (job.linkGroupId && job.date === Helpers.toDateStr(new Date(job.completedAt))) {
+          const done = new Date(job.completedAt), sm = Helpers.timeToMinutes(job.startTime), em = done.getHours() * 60 + done.getMinutes();
+          if (sm !== null && em > sm) job.endTime = Helpers.minutesToTime(em);
+        }
         if (!job.stockDeducted && job.materials && job.materials.length > 0) {
           this.deductStock(job.materials);
           job.stockDeducted = true;
         }
+        this.completeLinkedGroup(job);
         Storage.save();
         UI.refreshAll();
         Helpers.toast('Tarea marcada como completada', 'success');
