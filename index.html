@@ -882,39 +882,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       </div>
 
 
-      <!-- RESUMEN DE GASTOS Y NÓMINA -->
-      <section class="card p-4 sm:p-5 space-y-3" id="payroll-overview">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 class="text-base font-bold text-slate-900">Resumen para la nómina</h2><p id="payroll-overview-month" class="text-xs text-slate-500">Gastos del mes anterior</p></div>
-          <span id="payroll-overview-expenses" class="text-lg font-bold text-slate-800">0,00 €</span>
-        </div>
-        <div id="payroll-overview-lines" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
-      </section>
-
-      <!-- GENERADOR DE NÓMINAS -->
-      <section class="card p-4 sm:p-5 space-y-4" id="payroll-generator">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 class="text-lg font-bold text-slate-900">Generador de nóminas</h2><p class="text-xs text-slate-500">Estimación mensual del líquido a percibir.</p></div>
-          <div class="flex flex-wrap gap-2 items-center">
-            <label class="text-xs font-semibold text-slate-600" for="payroll-month">Mes</label>
-            <input id="payroll-month" type="month" class="px-3 py-2 text-sm border border-slate-300 rounded-lg" onchange="PayrollModule.render()">
-            <button type="button" onclick="PayrollModule.reset()" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg">Restablecer</button>
-            <button type="button" onclick="PayrollModule.print()" class="px-3 py-2 text-xs font-semibold text-white bg-slate-800 rounded-lg">Imprimir / PDF</button>
-          </div>
-        </div>
-        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div><p id="payroll-net-label" class="text-sm font-semibold text-emerald-900">La nómina será de</p><p class="text-[11px] text-emerald-800">Importe neto estimado</p></div>
-          <strong id="payroll-net-amount" class="text-2xl sm:text-3xl text-emerald-800">0,00 €</strong>
-        </div>
-        <div id="payroll-expense-note" class="text-[11px] text-slate-500"></div>
-        <button id="payroll-detail-toggle" type="button" onclick="PayrollModule.toggleDetail()" class="text-xs font-semibold text-blue-700 underline">Ver detallado</button>
-        <div id="payroll-detail-panel" class="hidden space-y-4">
-          <div class="overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><thead><tr class="bg-slate-50 text-[11px] uppercase text-slate-500"><th class="p-2 text-left">Concepto</th><th class="p-2 text-right">Base</th><th class="p-2 text-right">Cantidad / %</th><th class="p-2 text-right">Unidad</th><th class="p-2 text-right">Devengos (€)</th><th class="p-2 text-right">Retenciones (€)</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><div class="rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-bold text-sm">Bases para cálculo</h3><div id="payroll-bases" class="grid grid-cols-2 gap-2"></div></div><div class="rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-bold text-sm">Totales</h3><div id="payroll-totals" class="space-y-2"></div></div></div>
-          <p class="text-[11px] text-slate-500">Todos los campos son editables. Los cálculos son orientativos y deben revisarse antes de utilizar el documento.</p>
-        </div>
-      </section>
-
       <details class="card p-4 space-y-4" id="expenses-detailed-view">
         <summary class="cursor-pointer text-sm font-semibold text-blue-700">Ver detallado de gastos (movimientos, filtros y desglose)</summary>
       <!-- Tarjetas Resumen Mensual + Desglose por Tipo -->
@@ -968,6 +935,40 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         </div>
       </div>
       </details>
+
+      <!-- RESUMEN DE GASTOS Y NÓMINA -->
+      <section class="card p-4 sm:p-5 space-y-3" id="payroll-overview">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="text-base font-bold text-slate-900">Resumen para la nómina</h2><p id="payroll-overview-month" class="text-xs text-slate-500">Gastos del mes anterior</p></div>
+          <span id="payroll-overview-expenses" class="text-lg font-bold text-slate-800">0,00 €</span>
+        </div>
+        <div id="payroll-overview-lines" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+      </section>
+
+      <!-- GENERADOR DE NÓMINAS -->
+      <section class="card p-4 sm:p-5 space-y-4" id="payroll-generator">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="text-lg font-bold text-slate-900">Generador de nóminas</h2><p class="text-xs text-slate-500">Estimación mensual del líquido a percibir.</p></div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <label class="text-xs font-semibold text-slate-600" for="payroll-month">Mes</label>
+            <input id="payroll-month" type="month" class="px-3 py-2 text-sm border border-slate-300 rounded-lg" onchange="PayrollModule.render()">
+            <button type="button" onclick="PayrollModule.reset()" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg">Restablecer</button>
+            <button type="button" onclick="PayrollModule.print()" class="px-3 py-2 text-xs font-semibold text-white bg-slate-800 rounded-lg">Imprimir / PDF</button>
+          </div>
+        </div>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div><p id="payroll-net-label" class="text-sm font-semibold text-emerald-900">La nómina será de</p><p class="text-[11px] text-emerald-800">Importe neto estimado</p></div>
+          <strong id="payroll-net-amount" class="text-2xl sm:text-3xl text-emerald-800">0,00 €</strong>
+        </div>
+        <div id="payroll-expense-note" class="text-[11px] text-slate-500"></div>
+        <button id="payroll-detail-toggle" type="button" onclick="PayrollModule.toggleDetail()" class="text-xs font-semibold text-blue-700 underline">Ver detallado</button>
+        <div id="payroll-detail-panel" class="hidden space-y-4">
+          <div class="overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><thead><tr class="bg-slate-50 text-[11px] uppercase text-slate-500"><th class="p-2 text-left">Concepto</th><th class="p-2 text-right">Base</th><th class="p-2 text-right">Cantidad / %</th><th class="p-2 text-right">Unidad</th><th class="p-2 text-right">Devengos (€)</th><th class="p-2 text-right">Retenciones (€)</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><div class="rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-bold text-sm">Bases para cálculo</h3><div id="payroll-bases" class="grid grid-cols-2 gap-2"></div></div><div class="rounded-xl border border-slate-200 p-3 space-y-2"><h3 class="font-bold text-sm">Totales</h3><div id="payroll-totals" class="space-y-2"></div></div></div>
+          <p class="text-[11px] text-slate-500">Todos los campos son editables. Los cálculos son orientativos y deben revisarse antes de utilizar el documento.</p>
+        </div>
+      </section>
+
     </section>
 
   </main>
@@ -3176,44 +3177,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       getMonthlySummary(ymStr = null) {
         const targetMonth = ymStr || this.getSelectedMonth();
-
-        // Un gasto de una tarea puede existir en job.expenses aunque todavía no
-        // se haya sincronizado con State.expenses. Unimos ambas fuentes por ID
-        // para que el panel principal y el listado mensual no pierdan esos gastos
-        // ni los contabilicen dos veces.
-        const expenseById = new Map();
-        const anonymousKeys = new Set();
-        const addExpense = (raw, job = null, preferExisting = false) => {
-          if (!raw) return;
-          const amount = Number(raw.amount) || 0;
-          if (amount <= 0) return;
-          const normalized = {
-            ...raw,
-            id: raw.id || '',
-            jobId: raw.jobId || job?.id || null,
-            type: Helpers.resolveExpenseType(raw.type),
-            amount,
-            date: raw.date || job?.date || ''
-          };
-          if (!(normalized.date || '').startsWith(targetMonth)) return;
-          const id = normalized.id;
-          const anonymousKey = [normalized.jobId, normalized.date, normalized.type, amount, String(normalized.concept || '').trim()].join('|');
-          const mapKey = id || `anonymous_${anonymousKey}`;
-          const previous = expenseById.get(mapKey);
-          if (!previous || !preferExisting) {
-            expenseById.set(mapKey, previous ? { ...normalized, ...previous } : normalized);
-          }
-          if (!id) anonymousKeys.add(anonymousKey);
-        };
-
-        // La copia sincronizada tiene prioridad porque puede contener datos
-        // adicionales del recibo, Drive o de la instalación.
-        (State.expenses || []).forEach(ex => addExpense(ex, null, true));
-        (State.jobs || []).forEach(job => {
-          (Array.isArray(job.expenses) ? job.expenses : []).forEach(ex => addExpense(ex, job, false));
-        });
-
-        const items = Array.from(expenseById.values());
+        const items = State.expenses.filter(ex => (ex.date || '').startsWith(targetMonth));
         const guardItems = (State.turnConfig?.compensatedGuards || []).filter(g => String(g.date || '').startsWith(targetMonth)).map(g => ({id:`guardia_${g.id}`,date:g.date,amount:Math.max(0,Number(g.amount)||0),type:'GUARDIAS',concept:(g.kind||'compensada')==='festivo'?'Guardia festivo':'Guardia compens',isCompensatedGuard:true}));
         items.push(...guardItems);
         const byType = Object.fromEntries(EXPENSE_TYPES.map(type => [type,0]));
@@ -3526,9 +3490,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             {id:'danger',label:'Plus peligrosidad',kind:'dev',base:'',qty:'30',unit:'',amount:'74.44'},
             {id:'otis',label:'Plus Otis Line',kind:'dev',base:'',qty:'30',unit:'',amount:'197.23'},
             {id:'flex_dev',label:'Retribución Flexible',kind:'dev',base:'',qty:'',unit:'',amount:'-185.73'},
-            {id:'otis_exit',label:'Salida Otis Line',kind:'dev',base:'',qty:'',unit:'',amount:'0',autoExpense:'SALIDAS'},
-            {id:'transport',label:'Transporte y Suplidos',kind:'dev',base:'',qty:'',unit:'',amount:'0',autoExpense:'TRANSPORTE'},
-            {id:'other_pay',label:'Otros Pagos',kind:'dev',base:'',qty:'',unit:'',amount:'0',autoExpense:'OTROS_PAGOS'},
             {id:'insurance',label:'Seguro voluntario',kind:'ret',base:'38949.54',qty:'',unit:'',amount:'23.52'},
             {id:'irpf',label:'Retención a Cuenta del IRPF',kind:'ret',base:'2709.86',qty:'19.41',unit:'%',amount:'525.98',rate:true},
             {id:'risk',label:'Primas seguros de riesgo',kind:'ret',base:'10.82',qty:'19.41',unit:'%',amount:'2.10',rate:true},
