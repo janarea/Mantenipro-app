@@ -271,7 +271,27 @@
       body.print-payroll #view-expenses > *:not(#payroll-generator) { display: none !important; }
       body.print-payroll #payroll-generator { display: block !important; visibility: visible !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: #fff !important; color: #111827 !important; }
       body.print-payroll #payroll-generator * { visibility: visible !important; }
-      body.print-payroll #payroll-generator button, body.print-payroll #payroll-generator input, body.print-payroll #payroll-generator label[for="payroll-month"] { display: none !important; }
+      body.print-payroll #payroll-generator button, body.print-payroll #payroll-generator label[for="payroll-month"] { display: none !important; }
+      /* Los importes, bases y porcentajes del desglose están renderizados como inputs.
+         No ocultarlos: imprimir su valor como texto y sin apariencia de formulario. */
+      body.print-payroll #payroll-generator input {
+        display: inline-block !important;
+        visibility: visible !important;
+        color: #111827 !important;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        outline: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        font: inherit !important;
+        line-height: inherit !important;
+        text-align: right !important;
+        -webkit-appearance: none !important;
+        appearance: none !important;
+      }
       body.print-payroll #payroll-generator #payroll-detail-toggle { display: none !important; }
       body.print-payroll #payroll-generator #payroll-detail-panel { display: block !important; }
       body.print-payroll #payroll-generator .overflow-x-auto { overflow: visible !important; }
