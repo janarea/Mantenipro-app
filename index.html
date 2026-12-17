@@ -247,20 +247,39 @@
     @page { size: auto; margin: 12mm; }
     @media print {
       html, body { width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
-      body > *:not(#reorder-modal) { display: none !important; }
-      body * { visibility: hidden !important; }
-      #reorder-modal, #reorder-modal * { visibility: visible !important; }
-      #reorder-modal { display: block !important; position: relative !important; inset: auto !important; width: 100% !important; height: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; background: #fff !important; }
-      #reorder-modal .modal-card { display: block !important; position: relative !important; width: 100% !important; max-width: none !important; max-height: none !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; box-shadow: none !important; border: 0 !important; transform: none !important; animation: none !important; }
-      #reorder-modal .modal-scroll { display: block !important; max-height: none !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
-      #reorder-modal .no-print, #reorder-modal button, header, nav, #toast-box { display: none !important; }
-      #reorder-modal table { width: 100% !important; border-collapse: collapse !important; }
-      #reorder-modal tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-      #reorder-modal table, #reorder-modal tbody { break-inside: auto !important; page-break-inside: auto !important; }
-      #reorder-modal .modal-footer { display: none !important; }
-      #reorder-preview-section { display: none !important; }
-      #reorder-modal thead { display: table-header-group; }
-      #reorder-modal .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+
+      /* Impresión del listado de almacén: comportamiento original, solo cuando no se imprime nómina. */
+      body:not(.print-payroll) > *:not(#reorder-modal) { display: none !important; }
+      body:not(.print-payroll) * { visibility: hidden !important; }
+      body:not(.print-payroll) #reorder-modal, body:not(.print-payroll) #reorder-modal * { visibility: visible !important; }
+      body:not(.print-payroll) #reorder-modal { display: block !important; position: relative !important; inset: auto !important; width: 100% !important; height: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; background: #fff !important; }
+      body:not(.print-payroll) #reorder-modal .modal-card { display: block !important; position: relative !important; width: 100% !important; max-width: none !important; max-height: none !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; box-shadow: none !important; border: 0 !important; transform: none !important; animation: none !important; }
+      body:not(.print-payroll) #reorder-modal .modal-scroll { display: block !important; max-height: none !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
+      body:not(.print-payroll) #reorder-modal .no-print, body:not(.print-payroll) #reorder-modal button, body:not(.print-payroll) header, body:not(.print-payroll) nav, body:not(.print-payroll) #toast-box { display: none !important; }
+      body:not(.print-payroll) #reorder-modal table { width: 100% !important; border-collapse: collapse !important; }
+      body:not(.print-payroll) #reorder-modal tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+      body:not(.print-payroll) #reorder-modal table, body:not(.print-payroll) #reorder-modal tbody { break-inside: auto !important; page-break-inside: auto !important; }
+      body:not(.print-payroll) #reorder-modal .modal-footer, body:not(.print-payroll) #reorder-preview-section { display: none !important; }
+      body:not(.print-payroll) #reorder-modal thead { display: table-header-group; }
+      body:not(.print-payroll) #reorder-modal .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+
+      /* Impresión de nómina: mostrar exclusivamente el generador y sus importes/detalle. */
+      body.print-payroll > *:not(main) { display: none !important; }
+      body.print-payroll main { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+      body.print-payroll main > .view-panel:not(#view-expenses) { display: none !important; }
+      body.print-payroll #view-expenses { display: block !important; margin: 0 !important; padding: 0 !important; }
+      body.print-payroll #view-expenses > *:not(#payroll-generator) { display: none !important; }
+      body.print-payroll #payroll-generator { display: block !important; visibility: visible !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: #fff !important; color: #111827 !important; }
+      body.print-payroll #payroll-generator * { visibility: visible !important; }
+      body.print-payroll #payroll-generator button, body.print-payroll #payroll-generator input, body.print-payroll #payroll-generator label[for="payroll-month"] { display: none !important; }
+      body.print-payroll #payroll-generator #payroll-detail-toggle { display: none !important; }
+      body.print-payroll #payroll-generator #payroll-detail-panel { display: block !important; }
+      body.print-payroll #payroll-generator .overflow-x-auto { overflow: visible !important; }
+      body.print-payroll #payroll-generator table { width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; font-size: 9px !important; }
+      body.print-payroll #payroll-generator th, body.print-payroll #payroll-generator td { padding: 5px !important; border-bottom: 1px solid #d1d5db !important; }
+      body.print-payroll #payroll-generator .card, body.print-payroll #payroll-generator .rounded-xl { box-shadow: none !important; }
+      body.print-payroll #payroll-generator .text-emerald-800 { color: #065f46 !important; }
+      body.print-payroll #payroll-generator tr { break-inside: avoid !important; page-break-inside: avoid !important; }
     }
   </style>
 
@@ -3679,7 +3698,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if(!window.confirm('¿Restablecer los campos de nómina a los valores de referencia?'))return;
         State.payroll=this.defaults(); Storage.save(); this.render();
       },
-      print() { window.print(); }
+      print() {
+        document.body.classList.add('print-payroll');
+        const cleanup = () => document.body.classList.remove('print-payroll');
+        window.addEventListener('afterprint', cleanup, { once: true });
+        window.print();
+      }
     };
 
     const DashboardModule = {
