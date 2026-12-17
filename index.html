@@ -4304,11 +4304,24 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     const JobsModule = {
       nfcPendingAdjustments: [],
       detailReturnContext: null,
+      returnToJobDetailAfterInstallation: false,
       closeDetail() {
         document.getElementById('job-detail-modal')?.remove();
         const context = this.detailReturnContext;
         this.detailReturnContext = null;
         if (context?.installationId) InstallationsModule.openDetail(context.installationId);
+      },
+      openInstallationFromDetail(installationId) {
+        if (!installationId || !State.installations.some(item => item.id === installationId)) {
+          Helpers.toast('No se encuentra la ficha de esta instalación.', 'warning');
+          return;
+        }
+        const taskDetail = document.getElementById('job-detail-modal');
+        if (taskDetail) {
+          taskDetail.style.display = 'none';
+          this.returnToJobDetailAfterInstallation = true;
+        }
+        InstallationsModule.openDetail(installationId);
       },
       openExpenseFromDetail(jobId, expenseId) {
         const job = State.jobs.find(item => item.id === jobId);
@@ -4449,6 +4462,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       openDetail(jobId, returnContext = null) {
         const job = State.jobs.find(j => j.id === jobId);
         if (!job) return;
+        // Al abrir otra tarea desde una ficha, sustituir cualquier detalle anterior oculto.
+        document.getElementById('job-detail-modal')?.remove();
+        this.returnToJobDetailAfterInstallation = false;
         this.detailReturnContext = returnContext || null;
         const esc = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
         const inst = State.installations.find(i => i.id === job.instId);
@@ -4459,10 +4475,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const recentEquipmentJobs = job.instId ? State.jobs.filter(j => j.instId === job.instId && j.id !== job.id).sort((a,b)=>`${b.date||''} ${b.startTime||''}`.localeCompare(`${a.date||''} ${a.startTime||''}`)).slice(0,10) : [];
         const recentEquipmentHTML = recentEquipmentJobs.length ? recentEquipmentJobs.map(j=>`<button type="button" onclick="document.getElementById('job-detail-modal')?.remove();JobsModule.openDetail('${esc(j.id)}',JobsModule.detailReturnContext)" class="w-full text-left rounded-lg border border-slate-200 p-2.5 hover:bg-blue-50"><div class="flex items-center justify-between gap-2"><strong class="text-xs">${esc(Helpers.resolveJobType(j))}</strong><span class="text-[10px] text-slate-500">${esc(Helpers.formatDateShort(j.date))} · ${esc(j.startTime||'')}–${esc(j.endTime||'')}</span></div><p class="text-[11px] text-slate-600 mt-1">${esc(j.notes||'Sin descripción')}</p><span class="text-[10px] font-semibold">${esc(j.status||'')}</span></button>`).join('') : '<p class="text-xs text-slate-400">No hay otras intervenciones registradas para este equipo.</p>';
         const completed = Helpers.isJobCompleted(job);
-        const records = this.ensureInterventionRecords(job);
-        const sessions = [{ date: job.date, startTime: job.startTime, endTime: job.endTime, calendarStatus: job.originalCalendarStatus || job.status, label: 'Primera intervención', index: -1, description: records.find(r=>r.sessionId==='initial')?.description || job.notes || '', workedMinutes: records.find(r=>r.sessionId==='initial')?.workedMinutes || 0 }]
-          .concat((Array.isArray(job.calendarEntries) ? job.calendarEntries : []).map((entry, index) => { const r=records.find(x=>x.sessionId===entry.sessionId); return { ...entry, label: entry.calendarEntryType || 'Reanudación', index, description:r?.description ?? entry.notes ?? '', workedMinutes:r?.workedMinutes ?? entry.workedMinutes ?? 0 }; }))
-          .sort((a,b) => `${b.date || ''} ${b.startTime || ''}`.localeCompare(`${a.date || ''} ${a.startTime || ''}`));
         const statusClass = completed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : job.status === 'Pausada' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
         const ov = document.createElement('div'); ov.id = 'job-detail-modal';
         ov.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto';
@@ -4471,7 +4483,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           ${this.linkDetailHTML(job)}
           <div class="border-t border-slate-200 my-3"></div>
           <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Datos de la instalación</h3>
-          <div class="rounded-xl bg-slate-50 p-3"><div class="font-bold text-sm">${esc(inst?.unit || job.unitName || 'Unidad no asignada')}</div><div class="text-xs text-slate-600 mt-1">${esc(inst?.address || job.address || 'Dirección no indicada')}</div></div>
+          <div class="rounded-xl bg-slate-50 p-3"><div class="font-bold text-sm">${inst ? `<button type="button" onclick="JobsModule.openInstallationFromDetail('${esc(inst.id)}')" class="text-left hover:text-blue-700 hover:underline">${esc(inst.unit || job.unitName || 'Unidad no asignada')}</button>` : esc(job.unitName || 'Unidad no asignada')}</div><div class="text-xs text-slate-600 mt-1">${esc(inst?.address || job.address || 'Dirección no indicada')}</div></div>
           ${installationNotesHTML}
           <div class="grid grid-cols-2 gap-3 my-3"><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm font-semibold">${esc(Helpers.formatDateShort(job.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm font-semibold">${esc(job.startTime || '')} – ${esc(job.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(Helpers.resolveJobType(job))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">PRIORIDAD</div><div class="text-sm font-semibold">${esc(job.priority || 'Normal')}</div></div></div>
           <div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Descripción</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.notes || 'Sin descripción adicional.')}</p>
@@ -4479,8 +4491,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           ${(job.materials||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Materiales utilizados</h3><div class="space-y-1">${job.materials.map(m=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>${esc(m.name||m.sku||'Repuesto')}</span><strong>${Number(m.qty)||1} ud.</strong></div>`).join('')}</div></div>` : ''}
           ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
           <div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Fotografías de esta tarea</h3><div id="job-detail-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div></div>
-          <div class="border-t border-slate-200 my-3"></div><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones</h3><span class="text-[10px] text-slate-500">${sessions.length} sesión(es)</span></div>
-          <div class="space-y-2">${sessions.map(session => { const green = ['Completada','Completado'].includes(String(session.calendarStatus || '')); const badge = green ? 'bg-emerald-50 text-emerald-700' : session.calendarStatus === 'Pausada' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'; return `<button type="button" onclick="JobsModule.openInterventionDetail('${esc(job.id)}',${session.index})" class="w-full text-left rounded-xl border border-slate-200 p-3 hover:bg-blue-50/50 flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-xs font-bold text-slate-800">${esc(session.label)}</span><span class="block text-xs text-slate-600 mt-1">${esc(Helpers.formatDateShort(session.date))} · ${esc(session.startTime || '')} – ${esc(session.endTime || '')}</span>${session.description ? `<span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-wrap">${esc(session.description)}</span>` : ''}<span class="block text-[10px] text-slate-500 mt-1">Tiempo trabajado: ${Math.floor((Number(session.workedMinutes)||0)/60)} h ${Math.round((Number(session.workedMinutes)||0)%60)} min</span></span><span class="shrink-0 text-[10px] font-semibold rounded-full px-2 py-1 ${badge}">${green ? 'Completada' : esc(session.calendarStatus || job.status || 'Pendiente')}</span></button>`; }).join('')}</div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
           <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${Helpers.isPausedTail(job) ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
         </div>`;
@@ -6751,6 +6761,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       closeDetailModal() {
         document.getElementById('inst-detail-modal').classList.add('hidden');
+        if (JobsModule.returnToJobDetailAfterInstallation) {
+          const taskDetail = document.getElementById('job-detail-modal');
+          if (taskDetail) taskDetail.style.display = 'flex';
+          JobsModule.returnToJobDetailAfterInstallation = false;
+        }
       }
     };
 
