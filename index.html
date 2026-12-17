@@ -1106,6 +1106,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción / Notas técnicas del trabajo</label>
           <textarea id="job-notes" rows="2" placeholder="Descripción de la intervención, mediciones, observaciones..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-600"></textarea>
         </div>
+        <div class="min-w-0">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Anotaciones</label>
+          <textarea id="job-annotations" rows="2" placeholder="Anotaciones adicionales..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-600"></textarea>
+        </div>
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+          <div class="min-w-0"><label for="job-billable" class="block text-xs font-semibold text-slate-800">Facturable</label><p class="text-[11px] text-slate-500">Marca esta tarea como facturable.</p></div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0"><input id="job-billable" type="checkbox" class="sr-only peer"><span class="w-10 h-6 bg-slate-300 rounded-full peer-checked:bg-emerald-600 transition-colors"></span><span class="absolute left-1 top-1 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4"></span></label>
+        </div>
 
         <section id="job-photo-panel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-xs font-bold text-slate-800">Fotografías de la tarea</h4><p class="text-[11px] text-slate-500">Añade imágenes desde la galería o haz fotos con la cámara. Se guardan en el dispositivo y se sincronizan con Drive.</p></div><div class="flex flex-wrap gap-2"><label class="cursor-pointer px-3 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold">▧ Galería<input id="job-photo-input" type="file" accept="image/*" multiple class="hidden" onchange="PhotoManager.addFiles('jobs', document.getElementById('job-id').value, this.files); this.value=''"></label><label class="cursor-pointer px-3 py-2 rounded-lg bg-slate-700 text-white text-xs font-semibold">📷 Cámara<input id="job-camera-input" type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="PhotoManager.addFiles('jobs', document.getElementById('job-id').value, this.files); this.value=''"></label></div></div>
@@ -4404,6 +4412,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           ${installationNotesHTML}
           <div class="grid grid-cols-2 gap-3 my-3"><div><div class="text-[10px] text-slate-500 font-semibold">FECHA</div><div class="text-sm font-semibold">${esc(Helpers.formatDateShort(job.date))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">HORARIO</div><div class="text-sm font-semibold">${esc(job.startTime || '')} – ${esc(job.endTime || '')}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">TIPO</div><div class="text-sm font-semibold">${esc(Helpers.resolveJobType(job))}</div></div><div><div class="text-[10px] text-slate-500 font-semibold">PRIORIDAD</div><div class="text-sm font-semibold">${esc(job.priority || 'Normal')}</div></div></div>
           <div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Descripción</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.notes || 'Sin descripción adicional.')}</p>
+          ${job.annotations ? `<div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Anotaciones</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.annotations)}</p>` : ''}
+          ${job.facturable ? `<div class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-800">✓ Facturable</div>` : ''}
           ${(job.materials||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Materiales utilizados</h3><div class="space-y-1">${job.materials.map(m=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>${esc(m.name||m.sku||'Repuesto')}</span><strong>${Number(m.qty)||1} ud.</strong></div>`).join('')}</div></div>` : ''}
           ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
           <div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Fotografías de esta tarea</h3><div id="job-detail-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div></div>
@@ -4435,16 +4445,70 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       generatePDFReport(jobId) {
         const job=State.jobs.find(j=>j.id===jobId); if(!job)return;
+        const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const photos=Array.isArray(job.photos)?job.photos:[];
+        const old=document.getElementById('job-report-config-modal'); if(old)old.remove();
+        const ov=document.createElement('div'); ov.id='job-report-config-modal';
+        ov.style.cssText='position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto';
+        const check=(id,label,checked=true)=>`<label class="flex items-center gap-2 text-sm py-1"><input type="checkbox" id="report-${id}" ${checked?'checked':''} class="rounded"> <span>${label}</span></label>`;
+        ov.innerHTML=`<div role="dialog" aria-modal="true" class="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-xl">
+          <div class="flex items-center justify-between gap-3"><h2 class="text-lg font-bold">Configurar informe de tarea</h2><button type="button" onclick="document.getElementById('job-report-config-modal').remove()" class="text-2xl text-slate-500">×</button></div>
+          <p class="text-xs text-slate-500 mt-1">Elige la información que aparecerá en el PDF. Estos cambios no modifican la tarea ni sus fotografías.</p>
+          <section class="mt-4"><h3 class="font-bold text-sm border-b pb-1">Información</h3><div class="grid grid-cols-2 gap-x-3 mt-2">
+            ${check('identity','Título, tipo y estado')}${check('installation','Instalación y dirección')}${check('schedule','Fecha y horario')}${check('priority','Prioridad')}${check('description','Descripción y observaciones')}${check('annotations','Anotaciones',false)}${check('materials','Materiales utilizados')}${check('expenses','Gastos asociados')}${check('expense-concepts','Desglose de conceptos e importes')}${check('receipts','Justificantes fotográficos de gastos',false)}
+          </div></section>
+          <section class="mt-4"><div class="flex items-center justify-between border-b pb-1"><h3 class="font-bold text-sm">Fotografías de la tarea</h3><span class="text-xs text-slate-500">${photos.length} disponibles</span></div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <label class="text-xs">Tamaño en el PDF<select id="report-photo-size" class="block w-full mt-1 border rounded-lg p-2 text-sm"><option value="small">Pequeño · varias por página</option><option value="medium" selected>Mediano · dos por fila</option><option value="large">Grande · una por fila</option><option value="full">Página completa</option></select></label>
+              <label class="text-xs">Orden<select id="report-photo-order" class="block w-full mt-1 border rounded-lg p-2 text-sm"><option value="original">Orden de la tarea</option><option value="newest">Más recientes primero</option><option value="oldest">Más antiguas primero</option></select></label>
+            </div>
+            ${check('include-photos','Incluir fotografías',true)}
+            <p class="text-[11px] text-slate-500 mt-1">Los nombres de archivo nunca se mostrarán. Desmarcar una foto solo la excluye del informe; no la elimina de la tarea ni de Drive.</p>
+            <div id="report-photo-list" class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">${photos.length?photos.map((p,i)=>`<label class="relative border rounded-lg p-1 text-center"><input type="checkbox" class="report-photo-check absolute top-2 left-2 z-10" value="${esc(p.id)}" checked><div id="report-photo-thumb-${i}" class="aspect-square bg-slate-100 rounded flex items-center justify-center text-xs text-slate-400">Cargando</div></label>`).join(''):'<p class="text-xs text-slate-400 col-span-full">Esta tarea no tiene fotografías.</p>'}</div>
+          </section>
+          <section class="mt-4"><h3 class="font-bold text-sm border-b pb-1">Presentación</h3><div class="grid grid-cols-2 gap-x-3 mt-2">${check('generated-date','Fecha de generación',true)}${check('signature-tech','Espacio firma técnico',false)}${check('signature-client','Espacio firma cliente',false)}</div></section>
+          <div class="flex gap-2 mt-5"><button type="button" onclick="document.getElementById('job-report-config-modal').remove()" class="flex-1 rounded-xl border p-2.5 text-sm">Cancelar</button><button type="button" id="job-report-create" class="flex-1 rounded-xl bg-emerald-700 text-white p-2.5 text-sm font-semibold">Vista previa / Imprimir PDF</button></div>
+        </div>`;
+        document.body.appendChild(ov);
+        photos.forEach(async(p,i)=>{try{const blob=await PhotoManager.getBlob(p);const el=document.getElementById(`report-photo-thumb-${i}`);if(el&&blob){const url=URL.createObjectURL(blob);el.innerHTML=`<img src="${url}" alt="Fotografía" class="w-full h-full object-cover rounded">`;}}catch(_e){}});
+        ov.querySelector('#report-include-photos').addEventListener('change',e=>ov.querySelectorAll('.report-photo-check').forEach(x=>x.checked=e.target.checked));
+        ov.querySelector('#job-report-create').onclick=()=>{
+          const opts={};['identity','installation','schedule','priority','description','annotations','materials','expenses','expense-concepts','receipts','include-photos','generated-date','signature-tech','signature-client'].forEach(k=>opts[k]=!!ov.querySelector(`#report-${k}`)?.checked);
+          opts.photoIds=Array.from(ov.querySelectorAll('.report-photo-check:checked')).map(x=>x.value);
+          opts.photoSize=ov.querySelector('#report-photo-size').value;opts.photoOrder=ov.querySelector('#report-photo-order').value;
+          ov.remove();this.buildPDFReport(jobId,opts);
+        };
+      },
+
+      async buildPDFReport(jobId,opts={}) {
+        const job=State.jobs.find(j=>j.id===jobId); if(!job)return;
         const inst=State.installations.find(i=>i.id===job.instId);
         const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         const money=v=>Helpers.formatCurrency(v);
+        const show=k=>opts[k]!==false;
         const materials=(job.materials||[]).map(m=>`<tr><td>${esc(m.name||m.sku||'Repuesto')}</td><td>${Number(m.qty)||1}</td></tr>`).join('')||'<tr><td colspan="2">Sin materiales registrados</td></tr>';
-        const expenses=(job.expenses||[]).map(e=>`<tr><td>${esc(EXPENSE_META[Helpers.resolveExpenseType(e.type)]?.label||e.type||'Gasto')}</td><td>${esc(e.concept||'')}</td><td>${money(e.amount)}</td></tr>`).join('')||'<tr><td colspan="3">Sin gastos asociados</td></tr>';
-        const photos=(job.photos||[]).map(p=>`<div class="photo" data-photo="${esc(p.id)}"><p>${esc(p.name||'Fotografía')}</p><img alt="${esc(p.name||'Fotografía')}"></div>`).join('')||'<p>Sin fotografías adjuntas</p>';
-        const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe tarea ${esc(job.id)}</title><style>body{font:12px Arial,sans-serif;color:#172033;margin:28px}h1{font-size:22px;margin:0 0 6px}h2{font-size:14px;border-bottom:1px solid #cbd5e1;padding-bottom:5px;margin-top:22px}table{width:100%;border-collapse:collapse}td,th{padding:7px;border:1px solid #dbe2ea;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{background:#f4f6f8;padding:9px;border-radius:6px}.photos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.photo img{max-width:100%;max-height:300px;object-fit:contain}.muted{color:#64748b}.description{white-space:pre-wrap;overflow-wrap:anywhere}@media print{body{margin:12mm}.photo{break-inside:avoid}}</style></head><body><h1>Informe de tarea</h1><p class="muted">Generado el ${new Date().toLocaleString('es-ES')}</p><h2>Datos de la tarea</h2><div class="grid"><div class="field"><b>Tipo</b><br>${esc(Helpers.resolveJobType(job))}</div><div class="field"><b>Estado</b><br>${esc(job.status||'')}</div><div class="field"><b>Instalación / Unidad</b><br>${esc(inst?.unit||job.unitName||'')}</div><div class="field"><b>Dirección</b><br>${esc(inst?.address||job.address||'')}</div><div class="field"><b>Fecha y horario</b><br>${esc(Helpers.formatDateShort(job.date))} · ${esc(job.startTime||'')}–${esc(job.endTime||'')}</div><div class="field"><b>Prioridad</b><br>${esc(job.priority||'Normal')}</div></div><h2>Descripción y observaciones</h2><p class="description">${esc(job.notes||'Sin descripción')}</p><h2>Materiales y repuestos</h2><table><thead><tr><th>Material</th><th>Cantidad</th></tr></thead><tbody>${materials}</tbody></table><h2>Gastos asociados</h2><table><thead><tr><th>Tipo</th><th>Concepto</th><th>Importe</th></tr></thead><tbody>${expenses}</tbody></table><h2>Fotografías de la tarea</h2><div class="photos">${photos}</div></body></html>`;
-        const w=window.open('','_blank'); if(!w){Helpers.toast('Permite ventanas emergentes para generar el PDF','warning');return;} w.document.open();w.document.write(html);w.document.close();
-        const loadPhotos=async()=>{for(const p of (job.photos||[])){try{const blob=await PhotoManager.getBlob(p);if(!blob)continue;const data=await PhotoManager.blobBase64(blob);const img=w.document.querySelector(`[data-photo="${CSS.escape(p.id)}"] img`);if(img)img.src=`data:${blob.type||'image/jpeg'};base64,${data}`;}catch(e){}}};
-        loadPhotos().then(()=>setTimeout(()=>{w.focus();w.print();},500));
+        const expenses=(job.expenses||[]).map(e=>`<tr><td>${esc(EXPENSE_META[Helpers.resolveExpenseType(e.type)]?.label||e.type||'Gasto')}</td>${show('expense-concepts')?`<td>${esc(e.concept||'')}</td><td>${money(e.amount)}</td>`:''}</tr>`).join('')||`<tr><td colspan="${show('expense-concepts')?3:1}">Sin gastos asociados</td></tr>`;
+        let selected=(job.photos||[]).filter(p=>(opts.photoIds||[]).includes(p.id));
+        if(opts.photoOrder==='newest')selected.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));if(opts.photoOrder==='oldest')selected.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+        const size=({small:'repeat(3,minmax(0,1fr))',medium:'repeat(2,minmax(0,1fr))',large:'1fr',full:'1fr'})[opts.photoSize]||'repeat(2,minmax(0,1fr))';
+        const maxH=opts.photoSize==='small'?150:opts.photoSize==='medium'?230:opts.photoSize==='large'?390:650;
+        const sections=[];
+        if(show('identity'))sections.push(`<h2>Datos de la tarea</h2><div class="grid"><div class="field"><b>Tipo</b><br>${esc(Helpers.resolveJobType(job))}</div><div class="field"><b>Estado</b><br>${esc(job.status||'')}</div></div>`);
+        if(show('installation'))sections.push(`<div class="grid"><div class="field"><b>Instalación / Unidad</b><br>${esc(inst?.unit||job.unitName||'')}</div><div class="field"><b>Dirección</b><br>${esc(inst?.address||job.address||'')}</div></div>`);
+        if(show('schedule'))sections.push(`<div class="field"><b>Fecha y horario</b><br>${esc(Helpers.formatDateShort(job.date))} · ${esc(job.startTime||'')}–${esc(job.endTime||'')}</div>`);
+        if(show('priority'))sections.push(`<div class="field"><b>Prioridad</b><br>${esc(job.priority||'Normal')}</div>`);
+        if(show('description'))sections.push(`<h2>Descripción y observaciones</h2><p class="description">${esc(job.notes||'Sin descripción')}</p>`);
+        if(show('annotations') && String(job.annotations||'').trim())sections.push(`<h2>Anotaciones</h2><p class="description">${esc(job.annotations)}</p>`);
+        if(show('materials'))sections.push(`<h2>Materiales y repuestos</h2><table><thead><tr><th>Material</th><th>Cantidad</th></tr></thead><tbody>${materials}</tbody></table>`);
+        if(show('expenses'))sections.push(`<h2>Gastos asociados</h2><table><thead><tr><th>Tipo</th>${show('expense-concepts')?'<th>Concepto</th><th>Importe</th>':''}</tr></thead><tbody>${expenses}</tbody></table>`);
+        if(show('receipts')){const receipts=(job.expenses||[]).filter(e=>e.receiptImage);if(receipts.length)sections.push(`<h2>Justificantes fotográficos</h2><div class="photos">${receipts.map((e,i)=>`<div class="photo"><img src="${esc(e.receiptImage)}" alt="Justificante ${i+1}"></div>`).join('')}</div>`);}
+        if(show('include-photos')&&selected.length)sections.push(`<h2>Fotografías de la tarea</h2><div class="photos">${selected.map((p,i)=>`<div class="photo" data-photo="${esc(p.id)}"><img alt="Fotografía ${i+1}"></div>`).join('')}</div>`);
+        const signatures=(show('signature-tech')||show('signature-client'))?`<div class="signatures">${show('signature-tech')?'<div><b>Firma del técnico</b><div class="sign-line"></div></div>':''}${show('signature-client')?'<div><b>Firma del cliente</b><div class="sign-line"></div></div>':''}</div>`:'';
+        const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de tarea</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172033;margin:0}h1{font-size:22px;margin:0 0 6px}h2{font-size:14px;border-bottom:1px solid #cbd5e1;padding-bottom:5px;margin-top:22px;break-after:avoid}table{width:100%;border-collapse:collapse}td,th{padding:7px;border:1px solid #dbe2ea;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.field{background:#f4f6f8;padding:9px;border-radius:6px;margin:5px 0}.photos{display:grid;grid-template-columns:${size};gap:12px}.photo{break-inside:avoid;display:flex;align-items:center;justify-content:center;min-height:70px}.photo img{display:block;max-width:100%;max-height:${maxH}px;width:auto;height:auto;object-fit:contain}.muted{color:#64748b}.description{white-space:pre-wrap;overflow-wrap:anywhere}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:42px;break-inside:avoid}.sign-line{border-bottom:1px solid #334155;height:55px;margin-top:20px}@media print{body{margin:0}.photo{break-inside:avoid}}</style></head><body><h1>Informe de tarea</h1>${show('generated-date')?`<p class="muted">Generado el ${new Date().toLocaleString('es-ES')}</p>`:''}${sections.join('')}${signatures}</body></html>`;
+        const w=window.open('','_blank');if(!w){Helpers.toast('Permite ventanas emergentes para generar el PDF','warning');return;}
+        w.document.open();w.document.write(html);w.document.close();
+        for(const p of selected){try{const blob=await PhotoManager.getBlob(p);if(!blob)continue;const data=await PhotoManager.blobBase64(blob);const img=w.document.querySelector(`[data-photo="${CSS.escape(p.id)}"] img`);if(img)img.src=`data:${blob.type||'image/jpeg'};base64,${data}`;}catch(_e){}}
+        setTimeout(()=>{w.focus();w.print();},450);
       },
 
       openInterventionDetail(jobId, entryIndex) {
@@ -4520,6 +4584,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           document.getElementById('job-priority').value = job.priority === 'Urgente' ? 'Alta' : (job.priority || 'Normal');
           document.getElementById('job-reminder').value = job.reminder || 'none';
           document.getElementById('job-notes').value = job.notes || '';
+          document.getElementById('job-annotations').value = job.annotations || '';
+          document.getElementById('job-billable').checked = job.facturable === true;
           if (createCheckbox) {
             createCheckbox.checked = Boolean(inst) || job.createInstallationFiche !== false;
           }
@@ -4541,6 +4607,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           document.getElementById('job-status').value = 'Completada';
           document.getElementById('job-priority').value = 'Normal';
           document.getElementById('job-reminder').value = 'none';
+          document.getElementById('job-billable').checked = false;
           if (createCheckbox) createCheckbox.checked = true;
           if (presetInstId) {
             const presetInst = State.installations.find(i => i.id === presetInstId);
@@ -4567,6 +4634,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if(jobId) PhotoManager.render('jobs',jobId,'job-photo-gallery',true,false);
         else document.getElementById('job-photo-gallery').innerHTML='<p class="col-span-full text-[11px] text-slate-400">Guarda la tarea para adjuntar fotografías.</p>';
         modal.classList.remove('hidden');
+        requestAnimationFrame(() => { const sc = modal.querySelector('.modal-scroll'); if (sc) sc.scrollTop = 0; });
       },
 
       openReminder() {
@@ -4991,6 +5059,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           notifiedKeys: scheduleChanged ? [] : (existing ? (existing.notifiedKeys || []) : []),
           snoozeUntil: scheduleChanged ? null : (existing ? existing.snoozeUntil : null),
           notes: document.getElementById('job-notes').value.trim(),
+          annotations: document.getElementById('job-annotations').value.trim(),
+          facturable: document.getElementById('job-billable').checked,
           materials,
           expenses,
           // Conservar los adjuntos al guardar una edición: PhotoManager guarda
@@ -7454,8 +7524,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const dataset = document.getElementById('adv-dataset')?.value || 'jobs';
         if (dataset === 'jobs') return State.jobs.map(j => {
           const inst = State.installations.find(i => i.id === j.instId);
+          const { facturable, ...jobData } = j;
           return this.flattenAdvancedObject({
-            ...j, Fecha: j.date || '', Tipo: Helpers.resolveJobType(j),
+            ...jobData, Facturable: facturable === true ? 'Sí' : 'No', Fecha: j.date || '', Tipo: Helpers.resolveJobType(j),
             Unidad: inst?.unit || j.unitName || '', Direccion: inst?.address || '',
             Duracion: Helpers.calcDuration(j.startTime, j.endTime),
             Gastos_EUR: Number(Helpers.getJobExpensesTotal(j)) || 0,
@@ -7671,7 +7742,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       exportCSV() {
-        const headers = ['Fecha', 'Inicio', 'Fin', 'Duracion', 'Tipo', 'Unidad', 'Direccion', 'Estado', 'Prioridad', 'Gastos_EUR', 'Repuestos', 'Notas'];
+        const headers = ['Fecha', 'Inicio', 'Fin', 'Duracion', 'Tipo', 'Unidad', 'Direccion', 'Estado', 'Prioridad', 'Facturable', 'Gastos_EUR', 'Repuestos', 'Notas'];
         const rows = State.jobs.map(j => {
           const inst = State.installations.find(i => i.id === j.instId);
           const mats = (j.materials || []).map(m => `${m.qty}x ${m.name}`).join(' | ');
@@ -7686,6 +7757,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             inst ? inst.address : '',
             j.status,
             j.priority || 'Normal',
+            j.facturable === true ? 'Sí' : 'No',
             gTotal,
             mats,
             (j.notes || '').replace(/\r?\n/g, ' ')
