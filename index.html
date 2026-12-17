@@ -1540,7 +1540,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         <div class="min-w-0">
           <span class="block text-xs font-semibold text-slate-700 mb-1">Fotografía del ticket o recibo</span>
           <div class="flex flex-wrap gap-2"><label class="cursor-pointer px-3 py-2 rounded-lg bg-blue-700 text-white text-xs font-semibold">▧ Galería<input type="file" id="exp-receipt-gallery" accept="image/*" class="hidden" onchange="ExpensesModule.previewSelectedReceipt(this)"></label><label class="cursor-pointer px-3 py-2 rounded-lg bg-slate-700 text-white text-xs font-semibold">📷 Cámara<input type="file" id="exp-receipt-camera" accept="image/*" capture="environment" class="hidden" onchange="ExpensesModule.previewSelectedReceipt(this)"></label></div>
-          <img id="exp-receipt-preview" alt="Vista previa del recibo" class="hidden mt-2 max-h-40 rounded-lg border border-slate-200 object-contain" onclick="this.classList.toggle('max-h-40');this.classList.toggle('max-h-none')">
+          <div class="flex items-start gap-2 mt-2"><img id="exp-receipt-preview" alt="Vista previa del recibo" class="hidden max-h-40 rounded-lg border border-slate-200 object-contain" onclick="this.classList.toggle('max-h-40');this.classList.toggle('max-h-none')"><button type="button" id="exp-receipt-remove" onclick="ExpensesModule.clearReceiptPhoto()" class="hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200">Quitar foto ×</button></div>
         </div>
 
         <div class="modal-footer pt-2">
@@ -3212,7 +3212,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             date: item.date || job.date,
             unitName: item.unitName || job.unitName || State.installations.find(i => i.id === job.instId)?.unit || '',
             concept: (item.concept || '').trim() || `Gasto en ${Helpers.resolveJobType(job)}`,
-            receiptImage: item.receiptImage || previous.receiptImage || null
+            receiptImage: Object.prototype.hasOwnProperty.call(item,'receiptImage') ? item.receiptImage : (previous.receiptImage || null)
           };
           next.push(linked);
         });
@@ -3336,14 +3336,19 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       previewSelectedReceipt(input) {
         const file = input?.files?.[0]; if (!file) return;
         if (!file.type.startsWith('image/')) { Helpers.toast('Selecciona una imagen válida', 'warning'); input.value=''; return; }
-        const reader = new FileReader(); reader.onload = () => { const preview=document.getElementById('exp-receipt-preview'); preview.src=reader.result; preview.classList.remove('hidden'); }; reader.readAsDataURL(file);
+        const reader = new FileReader(); reader.onload = () => { const preview=document.getElementById('exp-receipt-preview'); preview.src=reader.result; preview.classList.remove('hidden'); const rm=document.getElementById('exp-receipt-remove'); if(rm)rm.classList.remove('hidden'); }; reader.readAsDataURL(file);
+        const form=document.getElementById('exp-form'); if(form)form.dataset.removeReceipt='0';
         const otherId = input.id === 'exp-receipt-camera' ? 'exp-receipt-gallery' : 'exp-receipt-camera';
         const other = document.getElementById(otherId); if (other) other.value='';
       },
 
+      clearReceiptPhoto() { const form=document.getElementById('exp-form'); if(form)form.dataset.removeReceipt='1'; ['exp-receipt-gallery','exp-receipt-camera'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';}); const preview=document.getElementById('exp-receipt-preview'); if(preview){preview.src='';preview.classList.add('hidden');} const rm=document.getElementById('exp-receipt-remove');if(rm)rm.classList.add('hidden'); },
+
       openModal(expId = null, returnContext = null) {
         this.modalReturnContext = returnContext || null;
         document.getElementById('exp-form').reset();
+        document.getElementById('exp-form').dataset.removeReceipt='0';
+        const receiptRemove=document.getElementById('exp-receipt-remove'); if(receiptRemove)receiptRemove.classList.add('hidden');
         const receiptPreview = document.getElementById('exp-receipt-preview');
         if (receiptPreview) { receiptPreview.src=''; receiptPreview.classList.add('hidden'); }
         const delBtn = document.getElementById('exp-delete-btn');
@@ -3360,6 +3365,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           document.getElementById('exp-concept').value = ex.concept || '';
           const preview = document.getElementById('exp-receipt-preview');
           preview.src = ex.receiptImage || ''; preview.classList.toggle('hidden', !ex.receiptImage);
+          const rm=document.getElementById('exp-receipt-remove'); if(rm)rm.classList.toggle('hidden', !ex.receiptImage);
           document.getElementById('exp-receipt-gallery').value = ''; document.getElementById('exp-receipt-camera').value = '';
           delBtn.classList.remove('hidden');
         } else {
@@ -3398,12 +3404,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         let receiptPhotoCreatedAt = existing?.receiptPhotoCreatedAt || null;
         let receiptPhotoId = existing?.receiptPhotoId || null;
         let receiptDriveFileId = existing?.receiptDriveFileId || null;
+        if (document.getElementById('exp-form')?.dataset.removeReceipt === '1') { if(receiptDriveFileId)this.queueReceiptPhotoDeletion(receiptDriveFileId); receiptImage=null; receiptPhotoCreatedAt=null; receiptPhotoId=null; receiptDriveFileId=null; }
         const receiptFile = document.getElementById('exp-receipt-camera')?.files?.[0] || document.getElementById('exp-receipt-gallery')?.files?.[0];
         if (receiptFile) {
           if (!receiptFile.type.startsWith('image/')) { Helpers.toast('Selecciona una imagen válida', 'error'); return; }
           try { const compressed = await PhotoManager.compress(receiptFile); receiptImage = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(compressed); }); }
           catch (error) { Helpers.toast(error.message || 'No se pudo comprimir el recibo', 'warning'); return; }
-          if (existing?.receiptDriveFileId) this.queueReceiptPhotoDeletion(existing.receiptDriveFileId);
+          if (existing?.receiptDriveFileId && existing.receiptDriveFileId !== receiptDriveFileId) this.queueReceiptPhotoDeletion(existing.receiptDriveFileId);
           receiptPhotoCreatedAt = Date.now(); receiptPhotoId = Helpers.uid('expensephoto'); receiptDriveFileId = null;
         }
 
@@ -4594,14 +4601,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           </select>
           <input type="number" step="0.01" min="0" value="${amount}" oninput="JobsModule.updateExpensesSubtotal()" placeholder="Importe €" class="jexp-amount sm:col-span-2 px-2.5 py-1.6 text-xs bg-white border border-slate-300 rounded-lg">
           <input type="text" value="${concept.replace(/"/g, '&quot;')}" placeholder="Concepto / nota..." class="jexp-concept sm:col-span-3 px-2.5 py-1.6 text-xs bg-white border border-slate-300 rounded-lg">
-          <div class="sm:col-span-3 text-[10px] text-slate-600">Ticket <div class="flex gap-1 mt-1"><label class="cursor-pointer px-2 py-1 rounded bg-blue-700 text-white">Galería<input type="file" accept="image/*" class="jexp-receipt hidden"></label><label class="cursor-pointer px-2 py-1 rounded bg-slate-700 text-white">Cámara<input type="file" accept="image/*" capture="environment" class="jexp-receipt hidden"></label></div><img onclick="this.classList.toggle('max-h-16');this.classList.toggle('max-h-none')" class="jexp-preview ${receiptImage ? '' : 'hidden'} mt-1 max-h-16 rounded border object-contain cursor-zoom-in" src="${receiptImage || ''}" alt="Vista previa del recibo"></div>
+          <div class="sm:col-span-3 text-[10px] text-slate-600">Ticket <div class="flex gap-1 mt-1"><label class="cursor-pointer px-2 py-1 rounded bg-blue-700 text-white">Galería<input type="file" accept="image/*" class="jexp-receipt hidden"></label><label class="cursor-pointer px-2 py-1 rounded bg-slate-700 text-white">Cámara<input type="file" accept="image/*" capture="environment" class="jexp-receipt hidden"></label></div><div class="flex items-start gap-1 mt-1"><img onclick="this.classList.toggle('max-h-16');this.classList.toggle('max-h-none')" class="jexp-preview ${receiptImage ? '' : 'hidden'} max-h-16 rounded border object-contain cursor-zoom-in" src="${receiptImage || ''}" alt="Vista previa del recibo"><button type="button" class="jexp-remove-receipt ${receiptImage ? '' : 'hidden'} text-rose-700 font-bold" title="Quitar fotografía">×</button></div></div>
           <button type="button" onclick="this.parentElement.remove(); JobsModule.updateExpensesSubtotal();" class="sm:col-span-1 py-1 text-slate-400 hover:text-rose-600 text-xs font-bold text-center">✕</button>
         `;
         container.appendChild(row);
+        row.querySelector('.jexp-remove-receipt')?.addEventListener('click',()=>{row.dataset.removeReceipt='1';row.querySelectorAll('.jexp-receipt').forEach(x=>x.value='');const img=row.querySelector('.jexp-preview');if(img){img.src='';img.classList.add('hidden');}row.querySelector('.jexp-remove-receipt')?.classList.add('hidden');});
         row.querySelectorAll('.jexp-receipt').forEach(fileInput => fileInput.addEventListener('change', () => {
           const file = fileInput.files?.[0]; if (!file || !file.type.startsWith('image/')) return;
           row.querySelectorAll('.jexp-receipt').forEach(other => { if (other !== fileInput) other.value=''; });
-          const reader = new FileReader(); reader.onload = () => { const preview = row.querySelector('.jexp-preview'); preview.src = reader.result; preview.classList.remove('hidden'); }; reader.readAsDataURL(file);
+          const reader = new FileReader(); reader.onload = () => { const preview = row.querySelector('.jexp-preview'); preview.src = reader.result; preview.classList.remove('hidden'); row.dataset.removeReceipt='0'; row.dataset.newReceipt='1'; row.querySelector('.jexp-remove-receipt')?.classList.remove('hidden'); }; reader.readAsDataURL(file);
         }));
         this.updateExpensesSubtotal();
       },
@@ -4913,14 +4921,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const amount = parseFloat(r.querySelector('.jexp-amount')?.value) || 0;
           if (amount > 0) {
             const previous = existing?.expenses?.find(x => x.id === r.dataset.expId) || State.expenses.find(x => x.id === r.dataset.expId) || {};
-            let receiptImage = previous.receiptImage || null;
+            let receiptImage = r.dataset.removeReceipt === '1' ? null : (previous.receiptImage || null);
+            if(r.dataset.removeReceipt === '1' && previous.receiptDriveFileId) ExpensesModule.queueReceiptPhotoDeletion(previous.receiptDriveFileId);
             const file = Array.from(r.querySelectorAll('.jexp-receipt')).map(input => input.files?.[0]).find(Boolean);
             if (file) {
               if (!file.type.startsWith('image/')) { Helpers.toast('El recibo debe ser una imagen', 'warning'); return; }
-              try { const compressed = await PhotoManager.compress(file); receiptImage = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(compressed); }); }
+              try { const compressed = await PhotoManager.compress(file); receiptImage = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(compressed); }); if(previous.receiptDriveFileId)ExpensesModule.queueReceiptPhotoDeletion(previous.receiptDriveFileId); }
               catch (error) { Helpers.toast(error.message || 'No se pudo comprimir el recibo', 'warning'); return; }
             }
-            expenses.push({ id: r.dataset.expId || Helpers.uid('jexp'), type: Helpers.resolveExpenseType(r.querySelector('.jexp-type')?.value), amount, concept: (r.querySelector('.jexp-concept')?.value || '').trim(), receiptImage });
+            expenses.push({ id: r.dataset.expId || Helpers.uid('jexp'), type: Helpers.resolveExpenseType(r.querySelector('.jexp-type')?.value), amount, concept: (r.querySelector('.jexp-concept')?.value || '').trim(), receiptImage, receiptDriveFileId: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptDriveFileId || null), receiptPhotoId: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptPhotoId || null), receiptPhotoCreatedAt: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptPhotoCreatedAt || null), receiptSyncStatus: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptSyncStatus || null) });
           }
         }
 
@@ -5026,6 +5035,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         this.nfcPendingAdjustments = []; // La tarea y el descuento NFC quedan confirmados.
         Storage.save();
+        ExpensesModule.syncAllReceiptPhotos(); ExpensesModule.processReceiptPhotoDeleteQueue();
         this.closeModal();
         UI.refreshAll();
         if (!document.getElementById('view-calendar')?.classList.contains('hidden')) {
@@ -5266,7 +5276,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
     // Fotografías: blobs en IndexedDB (offline) y metadatos en el snapshot sincronizado.
     const PhotoManager = {
-      DB: 'mantenipro_photos_v1', STORE: 'photos', dbPromise: null,
+      DB: 'mantenipro_photos_v1', STORE: 'photos', dbPromise: null, deleteQueueKey:'mantenipro_photo_delete_queue_v1',
+      queueDriveDeletion(fileId){if(!fileId)return;let q=[];try{q=JSON.parse(localStorage.getItem(this.deleteQueueKey)||'[]')}catch(_e){}if(!q.includes(fileId))q.push(fileId);localStorage.setItem(this.deleteQueueKey,JSON.stringify(q));},
+      async processDeleteQueue(){if(!DriveSync.configured()||!navigator.onLine)return;let q=[];try{q=JSON.parse(localStorage.getItem(this.deleteQueueKey)||'[]')}catch(_e){}const pending=[];for(const fileId of q){try{await DriveSync.call({action:'deletePhoto',fileId})}catch(_e){pending.push(fileId)}}localStorage.setItem(this.deleteQueueKey,JSON.stringify(pending));},
       collection(type) { return type === 'inventory' ? State.inventory : type === 'installations' ? State.installations : State.jobs; },
       entityLabel(type) { return type === 'inventory' ? 'producto' : type === 'installations' ? 'instalación' : 'tarea'; },
       galleryId(type) { return type === 'inventory' ? 'inv-photo-gallery' : type === 'installations' ? 'inst-photo-gallery' : 'job-photo-gallery'; },
@@ -5388,11 +5400,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async removePhoto(type,entityId,photoId){
         const entity=this.collection(type).find(x=>x.id===entityId); if(!entity)return;
         const p=(entity.photos||[]).find(x=>x.id===photoId); if(!p)return;
-        if(p.driveFileId && DriveSync.configured() && navigator.onLine){try{await DriveSync.call({action:'deletePhoto',fileId:p.driveFileId});}catch(e){Helpers.toast('No se pudo borrar la copia de Drive: '+e.message,'warning');return;}}
-        entity.photos=entity.photos.filter(x=>x.id!==photoId); try{const ix=JSON.parse(localStorage.getItem('mantenipro_visual_index_v1')||'{}');delete ix[photoId];localStorage.setItem('mantenipro_visual_index_v1',JSON.stringify(ix));}catch(e){} await this.remove(photoId); Storage.save(); this.render(type,entityId);
+        if(p.driveFileId)this.queueDriveDeletion(p.driveFileId);
+        entity.photos=entity.photos.filter(x=>x.id!==photoId); try{const ix=JSON.parse(localStorage.getItem('mantenipro_visual_index_v1')||'{}');delete ix[photoId];localStorage.setItem('mantenipro_visual_index_v1',JSON.stringify(ix));}catch(e){} await this.remove(photoId); Storage.save(); this.render(type,entityId); await this.processDeleteQueue();
+        Helpers.toast('Fotografía eliminada del registro. Si no hay conexión, Drive la borrará al reconectar.','success');
       },
       async syncAll(){
         if(!DriveSync.configured()||!navigator.onLine)return;
+        await this.processDeleteQueue();
         for(const x of State.installations) await this.syncEntity('installations',x.id);
         for(const x of State.inventory) await this.syncEntity('inventory',x.id);
         for(const x of State.jobs) await this.syncEntity('jobs',x.id);
@@ -8407,7 +8421,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (!this.started) {
           this.started = true;
           document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.pull(false); });
-          window.addEventListener('online', () => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); TaskPhotoRetention.purge(); }, 2500); });
+          window.addEventListener('online', () => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); PhotoManager.processDeleteQueue(); ExpensesModule.syncAllReceiptPhotos(); TaskPhotoRetention.purge(); }, 2500); });
         }
         if (this.configured()) setTimeout(() => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); }, 5000); }, 0);
       },
