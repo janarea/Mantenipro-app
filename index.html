@@ -3719,9 +3719,27 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         State.payroll=this.defaults(); Storage.save(); this.render();
       },
       print() {
+        // Asegurar que el desglose está actualizado y realmente desplegado antes de imprimir.
+        const panel = document.getElementById('payroll-detail-panel');
+        const toggle = document.getElementById('payroll-detail-toggle');
+        const wasHidden = !!panel && panel.classList.contains('hidden');
+        this.render();
+        if (panel) panel.classList.remove('hidden');
+        if (toggle) toggle.style.display = 'none';
+
         document.body.classList.add('print-payroll');
-        const cleanup = () => document.body.classList.remove('print-payroll');
-        window.addEventListener('afterprint', cleanup, { once: true });
+        let cleaned = false;
+        const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          document.body.classList.remove('print-payroll');
+          if (panel && wasHidden) panel.classList.add('hidden');
+          if (toggle) toggle.style.display = '';
+          window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        // Fallback para navegadores que no emiten afterprint de forma fiable.
+        window.addEventListener('focus', () => setTimeout(cleanup, 300), { once: true });
         window.print();
       }
     };
