@@ -3224,7 +3224,30 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       getMonthlySummary(ymStr = null) {
         const targetMonth = ymStr || this.getSelectedMonth();
-        const items = State.expenses.filter(ex => (ex.date || '').startsWith(targetMonth));
+        // Los gastos de intervención pueden estar guardados dentro de cada tarea.
+        // Se incorporan también desde ahí para que el panel principal no dependa
+        // de que la lista global State.expenses se haya sincronizado previamente.
+        const expenseById = new Map();
+        (Array.isArray(State.expenses) ? State.expenses : []).forEach(ex => {
+          if (!ex) return;
+          const key = ex.id ? String(ex.id) : `global_${expenseById.size}`;
+          expenseById.set(key, ex);
+        });
+        (Array.isArray(State.jobs) ? State.jobs : []).forEach(job => {
+          (Array.isArray(job.expenses) ? job.expenses : []).forEach((ex, index) => {
+            if (!ex) return;
+            const id = ex.id ? String(ex.id) : `${job.id || 'tarea'}_${index}`;
+            if (expenseById.has(id)) return;
+            expenseById.set(id, {
+              ...ex,
+              id,
+              jobId: job.id,
+              date: ex.date || job.date || '',
+              unitName: ex.unitName || job.unitName || ''
+            });
+          });
+        });
+        const items = [...expenseById.values()].filter(ex => String(ex.date || '').startsWith(targetMonth));
         const guardItems = (State.turnConfig?.compensatedGuards || []).filter(g => String(g.date || '').startsWith(targetMonth)).map(g => ({id:`guardia_${g.id}`,date:g.date,amount:Math.max(0,Number(g.amount)||0),type:'GUARDIAS',concept:(g.kind||'compensada')==='festivo'?'Guardia festivo':'Guardia compens',isCompensatedGuard:true}));
         items.push(...guardItems);
         const byType = Object.fromEntries(EXPENSE_TYPES.map(type => [type,0]));
