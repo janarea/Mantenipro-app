@@ -2362,7 +2362,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       save() {
         this.syncAllInstallationsWithSchema();
-        localStorage.setItem(this.KEY, JSON.stringify(this.snapshot()));
+        const serialized = JSON.stringify(this.snapshot());
+        // Primero persistimos el dato principal. Después dejamos una copia local
+        // recuperable para proteger los cambios recientes ante una descarga de Drive.
+        localStorage.setItem(this.KEY, serialized);
+        try { localStorage.setItem('mantenipro_local_recovery', serialized); } catch (backupError) { console.warn('No se pudo actualizar la copia local de recuperación', backupError); }
         try { DriveSync.markDirty(); } catch (_e) {}
         // Mantener sincronizadas las vistas visibles tras cualquier mutación persistida.
         // Se difiere al siguiente microciclo para que el estado ya esté completamente actualizado.
@@ -3163,24 +3167,49 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       async syncReceiptPhoto(ex) {
-        if (!ex || !ex.receiptImage || !DriveSync.configured() || !navigator.onLine || ex.receiptDriveFileId) return;
+        if (!ex || !DriveSync.configured() || !navigator.onLine) return;
         try {
+          // Si el gasto llegó desde otro dispositivo con referencia de Drive,
+          // recuperar el ticket antes de darlo por sincronizado localmente.
+          if (!ex.receiptImage && ex.receiptDriveFileId) {
+            const res = await DriveSync.call({ action:'getPhoto', fileId:ex.receiptDriveFileId });
+            if (!res.data) throw new Error('Drive no devolvió el contenido del ticket');
+            const mime = res.mimeType || 'image/jpeg';
+            ex.receiptImage = `data:${mime};base64,${res.data}`;
+            ex.receiptSyncStatus = 'synced';
+            const receiptPatch = { receiptImage:ex.receiptImage, receiptDriveFileId:ex.receiptDriveFileId, receiptPhotoId:ex.receiptPhotoId || null, receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt || null, receiptSyncStatus:'synced' };
+            State.expenses = (State.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item);
+            (State.jobs || []).forEach(job => { job.expenses = (job.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item); });
+            Storage.save();
+            if (typeof UI !== 'undefined' && UI.refreshAll) UI.refreshAll();
+            return;
+          }
+          if (!ex.receiptImage || ex.receiptDriveFileId) return;
           const data = String(ex.receiptImage).split(',')[1];
           if (!data) return;
           ex.receiptPhotoId = ex.receiptPhotoId || Helpers.uid('expensephoto');
           ex.receiptPhotoCreatedAt = ex.receiptPhotoCreatedAt || Date.now();
-          const res = await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType:'image/jpeg', data, createdAt:ex.receiptPhotoCreatedAt });
+          const mimeType = (String(ex.receiptImage).match(/^data:([^;]+)/)||[])[1] || 'image/jpeg';
+          const res = await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType, data, createdAt:ex.receiptPhotoCreatedAt });
           ex.receiptDriveFileId = res.fileId;
           ex.receiptSyncStatus = 'synced';
-          const linked = ex.jobId ? State.jobs.find(j => j.id === ex.jobId) : null;
-          if (linked) linked.expenses = (linked.expenses || []).map(item => item.id === ex.id ? { ...item, receiptDriveFileId:ex.receiptDriveFileId, receiptPhotoId:ex.receiptPhotoId, receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt, receiptSyncStatus:'synced' } : item);
+          const receiptPatch = { receiptDriveFileId:ex.receiptDriveFileId, receiptPhotoId:ex.receiptPhotoId, receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt, receiptSyncStatus:'synced' };
+          State.expenses = (State.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item);
+          (State.jobs || []).forEach(job => { job.expenses = (job.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item); });
           Storage.save();
-        } catch (err) { console.warn('Foto de gasto pendiente de subir a Drive', err); ex.receiptSyncStatus='pending'; }
+        } catch (err) { console.warn('Sincronización del ticket pendiente', err); ex.receiptSyncStatus='pending'; }
       },
 
       async syncAllReceiptPhotos() {
         if (!DriveSync.configured() || !navigator.onLine) return;
-        for (const ex of State.expenses || []) await this.syncReceiptPhoto(ex);
+        const all = new Map();
+        (State.expenses || []).forEach(ex => { if (ex && ex.id) all.set(ex.id, ex); });
+        (State.jobs || []).forEach(job => (job.expenses || []).forEach(ex => {
+          if (!ex || !ex.id) return;
+          const current = all.get(ex.id);
+          if (!current || (!current.receiptImage && !current.receiptDriveFileId && (ex.receiptImage || ex.receiptDriveFileId))) all.set(ex.id, ex);
+        }));
+        for (const ex of all.values()) await this.syncReceiptPhoto(ex);
         await this.processReceiptPhotoDeleteQueue();
       },
 
@@ -3506,6 +3535,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           receiptPhotoCreatedAt = Date.now(); receiptPhotoId = Helpers.uid('expensephoto'); receiptDriveFileId = null;
         }
 
+        const expensesBeforeSave = JSON.parse(JSON.stringify(State.expenses || []));
+        const linkedJobsBeforeSave = JSON.parse(JSON.stringify((State.jobs || []).filter(j => existing && j.id === existing.jobId)));
         const payload = {
           id: id || Helpers.uid('exp'),
           jobId: existing ? existing.jobId : null,
@@ -3537,7 +3568,18 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           if (picker) picker.value = State.selectedExpenseMonth;
         }
 
-        Storage.save();
+        try {
+          Storage.save();
+        } catch (saveError) {
+          State.expenses = expensesBeforeSave;
+          linkedJobsBeforeSave.forEach(oldJob => {
+            const index = State.jobs.findIndex(j => j.id === oldJob.id);
+            if (index >= 0) State.jobs[index] = oldJob;
+          });
+          console.error('No se pudo guardar el gasto localmente:', saveError);
+          Helpers.toast('No se pudo guardar el gasto. Los datos siguen en el formulario; comprueba el espacio disponible y vuelve a intentarlo.', 'error');
+          return;
+        }
         this.closeModal();
         UI.refreshAll();
         this.syncReceiptPhoto(payload);
@@ -8714,7 +8756,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       applyData(data, rev) {
-        try { const old = localStorage.getItem(Storage.KEY); if (old) localStorage.setItem('mantenipro_pre_sync_backup', old); } catch (_e) {}
+        // Antes de aceptar datos remotos, guardar la versión local completa para
+        // poder recuperarla aunque el usuario haya cerrado el aviso demasiado pronto.
+        try {
+          const old = localStorage.getItem(Storage.KEY);
+          if (old) {
+            localStorage.setItem('mantenipro_pre_sync_backup', old);
+            localStorage.setItem('mantenipro_local_recovery', old);
+          }
+        } catch (_e) {}
         localStorage.setItem(Storage.KEY, JSON.stringify(data));
         this.meta = { rev: rev, dirty: false };
         this.saveMeta();
