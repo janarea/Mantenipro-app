@@ -2250,7 +2250,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       FALLBACK_KEY_1: 'mantenipro_v1',
       FALLBACK_KEY_2: 'mantenipro_stable_v1',
 
-      init() {
+      init(rawOverride = null) {
         State.selectedDate = Helpers.relDate(0);
         State.selectedExpenseMonth = Helpers.currentMonthStr();
         State.analytics.weekAnchorDate = Helpers.relDate(0);
@@ -2260,7 +2260,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         State.analytics.workdayHistory = [];
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_e) {}
 
-        const raw =
+        const raw = rawOverride ||
           localStorage.getItem(this.KEY) ||
           localStorage.getItem(this.FALLBACK_KEY_1) ||
           localStorage.getItem(this.FALLBACK_KEY_2);
@@ -2313,13 +2313,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
             AnalyticsModule.ensureWorkdayHistory();
             this.syncAllInstallationsWithSchema();
-            this.save();
+            // Migrar tickets Base64 a IndexedDB antes de reescribir el almacenamiento ligero.
+            this.ready = Promise.resolve().then(() => ExpensesModule.migrateLegacyReceipts()).then(() => { this.save(); try { UI.refreshAll(); } catch(_e) {} }).catch(err => { console.error('No se pudieron migrar algunos tickets; se conserva el respaldo original:', err); throw err; });
             return;
           } catch (e) {
             console.error('Error leyendo localStorage:', e);
           }
         }
         this.seedEmpty();
+        this.ready = Promise.resolve();
       },
 
       syncAllInstallationsWithSchema() {
@@ -2335,6 +2337,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       snapshot() {
+        const withoutReceiptData = value => {
+          if (Array.isArray(value)) return value.map(withoutReceiptData);
+          if (!value || typeof value !== 'object') return value;
+          const out = {}; Object.keys(value).forEach(key => { if (key !== 'receiptImage') out[key] = withoutReceiptData(value[key]); }); return out;
+        };
         return {
           categories: State.categories,
           inventory: State.inventory,
@@ -2344,11 +2351,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           installationSectionLabels: State.installationSectionLabels,
           installationSchemaMigrationPending: State.installationSchemaMigrationPending,
           installations: State.installations,
-          jobs: State.jobs,
+          jobs: withoutReceiptData(State.jobs),
           notes: State.notes,
           independentTasks: State.independentTasks,
           notesCurrentTechnician: State.notesCurrentTechnician,
-          expenses: State.expenses,
+          expenses: withoutReceiptData(State.expenses),
           payroll: State.payroll,
           expensePhotoRetentionMonths: State.expensePhotoRetentionMonths || 'none',
           jobPhotoRetentionMonths: State.jobPhotoRetentionMonths || 'none',
@@ -3166,50 +3173,79 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         Helpers.toast(next === 'none' ? 'Las fotografías no caducarán' : 'Plazo de conservación actualizado', 'success');
       },
 
+      receiptStorageId(ex) { return 'expense-receipt:' + String(ex?.receiptPhotoId || ex?.id || ''); },
+
+      async storeReceiptBlob(ex, blob) {
+        if (!ex || !blob) return;
+        ex.receiptPhotoId = ex.receiptPhotoId || Helpers.uid('expensephoto');
+        ex.receiptPhotoCreatedAt = ex.receiptPhotoCreatedAt || Date.now();
+        await PhotoManager.put({ id:this.receiptStorageId(ex), blob, mimeType:blob.type || 'image/jpeg' });
+        ex.receiptSyncStatus = ex.receiptDriveFileId ? 'synced' : 'pending';
+      },
+
+      async getReceiptBlob(ex) {
+        if (!ex) return null;
+        ex.receiptPhotoId=ex.receiptPhotoId||Helpers.uid('expensephoto');
+        const key=this.receiptStorageId(ex);
+        let local=await PhotoManager.get(key);
+        if (local?.blob) return local.blob;
+        if (ex.receiptDriveFileId && DriveSync.configured() && navigator.onLine) {
+          const res=await DriveSync.call({action:'getPhoto',fileId:ex.receiptDriveFileId});
+          const bytes=Uint8Array.from(atob(res.data),c=>c.charCodeAt(0));
+          const blob=new Blob([bytes],{type:res.mimeType||'image/jpeg'});
+          await PhotoManager.put({id:key,blob,mimeType:blob.type});
+          ex.receiptPhotoId=ex.receiptPhotoId||Helpers.uid('expensephoto');
+          return blob;
+        }
+        return null;
+      },
+
+      async migrateLegacyReceipts() {
+        const all=[]; const seen=new Set();
+        (State.expenses||[]).forEach(ex=>{if(ex)all.push(ex)});
+        (State.jobs||[]).forEach(job=>(job.expenses||[]).forEach(ex=>{if(ex)all.push(ex)}));
+        let changed=false;
+        for (const ex of all) {
+          if (ex.receiptImage && /^data:image\//i.test(String(ex.receiptImage))) {
+            const photoId=ex.receiptPhotoId||('legacy_'+String(ex.id||Helpers.uid('expensephoto')));
+            const key='expense-receipt:'+photoId;
+            if (!seen.has(key)) {
+              const parts=String(ex.receiptImage).split(',');
+              const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';
+              const bytes=Uint8Array.from(atob(parts[1]||''),c=>c.charCodeAt(0));
+              await PhotoManager.put({id:key,blob:new Blob([bytes],{type:mime}),mimeType:mime}); seen.add(key);
+            }
+            ex.receiptPhotoId=photoId; ex.receiptPhotoCreatedAt=ex.receiptPhotoCreatedAt||Date.now();
+            ex.receiptSyncStatus=ex.receiptDriveFileId?'synced':'pending'; delete ex.receiptImage; changed=true;
+          } else if (Object.prototype.hasOwnProperty.call(ex,'receiptImage')) { delete ex.receiptImage; changed=true; }
+        }
+        // Propagar los metadatos de la ficha económica a su copia vinculada en la tarea.
+        for (const ex of State.expenses||[]) if(ex.jobId){const job=State.jobs.find(j=>j.id===ex.jobId);if(job)job.expenses=(job.expenses||[]).map(item=>item.id===ex.id?{...item,receiptPhotoId:ex.receiptPhotoId||item.receiptPhotoId,receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt||item.receiptPhotoCreatedAt,receiptDriveFileId:ex.receiptDriveFileId||item.receiptDriveFileId,receiptSyncStatus:ex.receiptSyncStatus||item.receiptSyncStatus}:item);}
+        return changed;
+      },
+
       async syncReceiptPhoto(ex) {
-        if (!ex || !DriveSync.configured() || !navigator.onLine) return;
+        if (!ex || !ex.receiptPhotoId || !DriveSync.configured() || !navigator.onLine || ex.receiptDriveFileId) return;
         try {
-          // Si el gasto llegó desde otro dispositivo con referencia de Drive,
-          // recuperar el ticket antes de darlo por sincronizado localmente.
-          if (!ex.receiptImage && ex.receiptDriveFileId) {
-            const res = await DriveSync.call({ action:'getPhoto', fileId:ex.receiptDriveFileId });
-            if (!res.data) throw new Error('Drive no devolvió el contenido del ticket');
-            const mime = res.mimeType || 'image/jpeg';
-            ex.receiptImage = `data:${mime};base64,${res.data}`;
-            ex.receiptSyncStatus = 'synced';
-            const receiptPatch = { receiptImage:ex.receiptImage, receiptDriveFileId:ex.receiptDriveFileId, receiptPhotoId:ex.receiptPhotoId || null, receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt || null, receiptSyncStatus:'synced' };
-            State.expenses = (State.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item);
-            (State.jobs || []).forEach(job => { job.expenses = (job.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item); });
-            Storage.save();
-            if (typeof UI !== 'undefined' && UI.refreshAll) UI.refreshAll();
-            return;
-          }
-          if (!ex.receiptImage || ex.receiptDriveFileId) return;
-          const data = String(ex.receiptImage).split(',')[1];
-          if (!data) return;
-          ex.receiptPhotoId = ex.receiptPhotoId || Helpers.uid('expensephoto');
-          ex.receiptPhotoCreatedAt = ex.receiptPhotoCreatedAt || Date.now();
-          const mimeType = (String(ex.receiptImage).match(/^data:([^;]+)/)||[])[1] || 'image/jpeg';
-          const res = await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType, data, createdAt:ex.receiptPhotoCreatedAt });
-          ex.receiptDriveFileId = res.fileId;
-          ex.receiptSyncStatus = 'synced';
-          const receiptPatch = { receiptDriveFileId:ex.receiptDriveFileId, receiptPhotoId:ex.receiptPhotoId, receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt, receiptSyncStatus:'synced' };
-          State.expenses = (State.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item);
-          (State.jobs || []).forEach(job => { job.expenses = (job.expenses || []).map(item => item.id === ex.id ? { ...item, ...receiptPatch } : item); });
+          const blob=await this.getReceiptBlob(ex); if(!blob) return;
+          const data=await PhotoManager.blobBase64(blob);
+          ex.receiptPhotoCreatedAt=ex.receiptPhotoCreatedAt||Date.now();
+          const res=await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType:blob.type||'image/jpeg', data, createdAt:ex.receiptPhotoCreatedAt });
+          ex.receiptDriveFileId=res.fileId; ex.receiptSyncStatus='synced';
+          const linked=ex.jobId?State.jobs.find(j=>j.id===ex.jobId):null;
+          if(linked) linked.expenses=(linked.expenses||[]).map(item=>item.id===ex.id?{...item,receiptDriveFileId:ex.receiptDriveFileId,receiptPhotoId:ex.receiptPhotoId,receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt,receiptSyncStatus:'synced'}:item);
           Storage.save();
-        } catch (err) { console.warn('Sincronización del ticket pendiente', err); ex.receiptSyncStatus='pending'; }
+        } catch(err) { console.warn('Foto de gasto pendiente de subir a Drive',err); ex.receiptSyncStatus='pending'; }
+      },
+
+      async loadReceiptThumbnails(root=document) {
+        const imgs=root.querySelectorAll?.('img[data-receipt-id]')||[];
+        for(const img of imgs){try{const exId=img.dataset.receiptId;const ex=State.expenses.find(x=>x.id===exId)||State.jobs.flatMap(j=>j.expenses||[]).find(x=>x.id===exId);if(!ex)continue;const blob=await this.getReceiptBlob(ex);if(blob&&!img.dataset.loaded){img.src=URL.createObjectURL(blob);img.dataset.loaded='1';}}catch(err){console.warn('No se pudo mostrar el ticket',err)}}
       },
 
       async syncAllReceiptPhotos() {
         if (!DriveSync.configured() || !navigator.onLine) return;
-        const all = new Map();
-        (State.expenses || []).forEach(ex => { if (ex && ex.id) all.set(ex.id, ex); });
-        (State.jobs || []).forEach(job => (job.expenses || []).forEach(ex => {
-          if (!ex || !ex.id) return;
-          const current = all.get(ex.id);
-          if (!current || (!current.receiptImage && !current.receiptDriveFileId && (ex.receiptImage || ex.receiptDriveFileId))) all.set(ex.id, ex);
-        }));
-        for (const ex of all.values()) await this.syncReceiptPhoto(ex);
+        for (const ex of State.expenses || []) await this.syncReceiptPhoto(ex);
         await this.processReceiptPhotoDeleteQueue();
       },
 
@@ -3234,12 +3270,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - months); const limit=cutoff.getTime();
         let changed=false;
         for (const ex of State.expenses || []) {
-          if (!ex.receiptImage && !ex.receiptDriveFileId) continue;
+          if (!ex.receiptPhotoId && !ex.receiptDriveFileId && !ex.receiptImage) continue;
           const created = Number(ex.receiptPhotoCreatedAt) || (ex.date ? new Date(ex.date+'T12:00:00').getTime() : Date.now());
           if (created >= limit) continue;
           const driveId=ex.receiptDriveFileId;
           // Primero se desvincula del gasto y de la tarea y se guarda; el registro económico permanece intacto.
-          ex.receiptImage=null; ex.receiptDriveFileId=null; ex.receiptPhotoId=null; ex.receiptSyncStatus='expired'; ex.receiptPhotoCreatedAt=null;
+          const localReceiptId=this.receiptStorageId(ex); ex.receiptImage=null; ex.receiptDriveFileId=null; ex.receiptPhotoId=null; ex.receiptSyncStatus='expired'; ex.receiptPhotoCreatedAt=null; PhotoManager.remove(localReceiptId).catch(()=>{});
           if (ex.jobId) { const job=State.jobs.find(j=>j.id===ex.jobId); if(job) job.expenses=(job.expenses||[]).map(item=>item.id===ex.id?{...item,receiptImage:null,receiptDriveFileId:null,receiptPhotoId:null,receiptSyncStatus:'expired',receiptPhotoCreatedAt:null}:item); }
           if (driveId) this.queueReceiptPhotoDeletion(driveId);
           changed=true;
@@ -3331,7 +3367,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             date: item.date || job.date,
             unitName: item.unitName || job.unitName || State.installations.find(i => i.id === job.instId)?.unit || '',
             concept: (item.concept || '').trim() || `Gasto en ${Helpers.resolveJobType(job)}`,
-            receiptImage: Object.prototype.hasOwnProperty.call(item,'receiptImage') ? item.receiptImage : (previous.receiptImage || null)
+            receiptPhotoId: item.receiptPhotoId || previous.receiptPhotoId || null,
+            receiptPhotoCreatedAt: item.receiptPhotoCreatedAt || previous.receiptPhotoCreatedAt || null,
+            receiptDriveFileId: item.receiptDriveFileId || previous.receiptDriveFileId || null,
+            receiptSyncStatus: item.receiptSyncStatus || previous.receiptSyncStatus || null
           };
           next.push(linked);
         });
@@ -3436,7 +3475,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
               <td class="py-3.5 px-4">
                 <p class="font-semibold text-slate-900">${ex.concept || meta.label}</p>
                 <div class="flex items-center gap-2 flex-wrap mt-0.5 text-xs text-slate-500">
-                  ${ex.receiptImage ? `<img src="${ex.receiptImage}" alt="Ticket" onclick="event.stopPropagation();ExpensesModule.previewReceipt('${ex.id}')" class="w-12 h-12 object-cover rounded-lg border cursor-zoom-in">` : ''}
+                  ${(ex.receiptPhotoId || ex.receiptDriveFileId) ? `<img data-receipt-id="${ex.id}" alt="Ticket" onclick="event.stopPropagation();ExpensesModule.previewReceipt('${ex.id}')" class="w-12 h-12 object-cover rounded-lg border cursor-zoom-in">` : ''}
                   ${ex.unitName ? `<span>📍 ${ex.unitName}</span>` : ''}
                   ${linkedJob ? `<span class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-1.6 py-0.2 rounded">Tarea: ${Helpers.resolveJobType(linkedJob)}</span>` : ''}
                 </div>
@@ -3452,6 +3491,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             </tr>
           `;
         }).join('');
+        this.loadReceiptThumbnails(tbody);
       },
 
       previewSelectedReceipt(input) {
@@ -3485,8 +3525,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           document.getElementById('exp-unit').value = ex.unitName || '';
           document.getElementById('exp-concept').value = ex.concept || '';
           const preview = document.getElementById('exp-receipt-preview');
-          preview.src = ex.receiptImage || ''; preview.classList.toggle('hidden', !ex.receiptImage);
-          const rm=document.getElementById('exp-receipt-remove'); if(rm)rm.classList.toggle('hidden', !ex.receiptImage);
+          preview.src = ''; preview.classList.toggle('hidden', !(ex.receiptPhotoId || ex.receiptDriveFileId));
+          const rm=document.getElementById('exp-receipt-remove'); if(rm)rm.classList.toggle('hidden', !(ex.receiptPhotoId || ex.receiptDriveFileId));
+          if(ex.receiptPhotoId || ex.receiptDriveFileId) this.getReceiptBlob(ex).then(blob=>{if(blob&&preview.isConnected){preview.src=URL.createObjectURL(blob);preview.classList.remove('hidden');}}).catch(()=>{});
           document.getElementById('exp-receipt-gallery').value = ''; document.getElementById('exp-receipt-camera').value = '';
           delBtn.classList.remove('hidden');
         } else {
@@ -3521,15 +3562,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const date = document.getElementById('exp-date').value;
         const unitName = document.getElementById('exp-unit').value.trim();
         const concept = document.getElementById('exp-concept').value.trim();
-        let receiptImage = existing?.receiptImage || null;
+        let receiptBlob = null;
         let receiptPhotoCreatedAt = existing?.receiptPhotoCreatedAt || null;
         let receiptPhotoId = existing?.receiptPhotoId || null;
         let receiptDriveFileId = existing?.receiptDriveFileId || null;
-        if (document.getElementById('exp-form')?.dataset.removeReceipt === '1') { if(receiptDriveFileId)this.queueReceiptPhotoDeletion(receiptDriveFileId); receiptImage=null; receiptPhotoCreatedAt=null; receiptPhotoId=null; receiptDriveFileId=null; }
+        if (document.getElementById('exp-form')?.dataset.removeReceipt === '1') { if(receiptDriveFileId)this.queueReceiptPhotoDeletion(receiptDriveFileId); if(receiptPhotoId)PhotoManager.remove('expense-receipt:'+receiptPhotoId).catch(()=>{}); receiptPhotoCreatedAt=null; receiptPhotoId=null; receiptDriveFileId=null; }
         const receiptFile = document.getElementById('exp-receipt-camera')?.files?.[0] || document.getElementById('exp-receipt-gallery')?.files?.[0];
         if (receiptFile) {
           if (!receiptFile.type.startsWith('image/')) { Helpers.toast('Selecciona una imagen válida', 'error'); return; }
-          try { const compressed = await PhotoManager.compress(receiptFile); receiptImage = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(compressed); }); }
+          try { receiptBlob = await PhotoManager.compress(receiptFile); }
           catch (error) { Helpers.toast(error.message || 'No se pudo comprimir el recibo', 'warning'); return; }
           if (existing?.receiptDriveFileId && existing.receiptDriveFileId !== receiptDriveFileId) this.queueReceiptPhotoDeletion(existing.receiptDriveFileId);
           receiptPhotoCreatedAt = Date.now(); receiptPhotoId = Helpers.uid('expensephoto'); receiptDriveFileId = null;
@@ -3545,8 +3586,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           date,
           unitName,
           concept,
-          receiptImage, receiptPhotoCreatedAt, receiptPhotoId, receiptDriveFileId, receiptSyncStatus: receiptDriveFileId ? 'synced' : (receiptImage ? 'pending' : null)
+          receiptPhotoCreatedAt, receiptPhotoId, receiptDriveFileId, receiptSyncStatus: receiptDriveFileId ? 'synced' : (receiptPhotoId ? 'pending' : null)
         };
+        if(receiptBlob) { try { await this.storeReceiptBlob(payload, receiptBlob); } catch(err) { Helpers.toast('No se pudo guardar el ticket en el dispositivo: '+(err.message||'error'),'error'); return; } }
 
         if (existing) {
           const idx = State.expenses.findIndex(ex => ex.id === id);
@@ -3587,11 +3629,11 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         Helpers.toast('Gasto guardado y resumen mensual actualizado', 'success');
       },
 
-      previewReceipt(id) {
+      async previewReceipt(id) {
         const ex = State.expenses.find(e => e.id === id);
-        if (!ex?.receiptImage) return;
-        const w = window.open();
-        if (w) { w.document.write(`<title>Ticket del gasto</title><img src="${ex.receiptImage}" style="max-width:100%;height:auto">`); w.document.close(); }
+        if (!ex) return;
+        const blob=await this.getReceiptBlob(ex); if(!blob){Helpers.toast('El ticket aún no está disponible en este dispositivo. Comprueba la conexión para recuperarlo desde Drive.','warning');return;}
+        const w=window.open(); if(w){const url=URL.createObjectURL(blob);w.document.write(`<title>Ticket del gasto</title><img src="${url}" style="max-width:100%;height:auto">`);w.document.close();}
       },
 
       deletePart(id) {
@@ -4577,7 +4619,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Descripción</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.notes || 'Sin descripción adicional.')}</p>
           ${job.annotations ? `<div class="border-t border-slate-200 my-3"></div><h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Anotaciones</h3><p class="text-sm text-slate-700 whitespace-pre-wrap">${esc(job.annotations)}</p>` : ''}
           ${(job.materials||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Materiales utilizados</h3><div class="space-y-1">${job.materials.map(m=>`<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>${esc(m.name||m.sku||'Repuesto')}</span><strong>${Number(m.qty)||1} ud.</strong></div>`).join('')}</div></div>` : ''}
-          ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${ex.receiptImage?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
+          ${(job.expenses||[]).length ? `<div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Gastos de la intervención</h3><div class="space-y-2">${job.expenses.map(ex=>`<div class="rounded-lg border border-indigo-100 p-2"><div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(EXPENSE_META[Helpers.resolveExpenseType(ex.type)]?.label||ex.type)}</span><strong>${Helpers.formatCurrency(ex.amount)}</strong></div>${ex.concept?`<p class="text-[11px] text-slate-600 mt-1">${esc(ex.concept)}</p>`:''}<div class="flex flex-wrap gap-3 mt-2">${ex.id?`<button type="button" onclick="JobsModule.openExpenseFromDetail('${esc(job.id)}','${esc(ex.id)}')" class="text-[11px] font-semibold text-indigo-700 underline">Ver / editar gasto</button>`:''}${(ex.receiptPhotoId||ex.receiptDriveFileId)?`<button type="button" onclick="ExpensesModule.previewReceipt('${esc(ex.id)}')" class="text-[11px] text-blue-700 underline">Ver fotografía del recibo</button>`:''}</div></div>`).join('')}</div></div>` : ''}
           <div class="border-t border-slate-200 my-3 pt-3"><h3 class="text-sm font-bold text-slate-900 mb-2">Fotografías de esta tarea</h3><div id="job-detail-photo-gallery" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div></div>
           <div class="border-t border-slate-200 my-3 pt-3"><div class="flex items-center justify-between mb-2"><h3 class="text-sm font-bold text-slate-900">Últimas intervenciones del equipo</h3><span class="text-[10px] text-slate-500">${recentEquipmentJobs.length} de máximo 10</span></div><div class="space-y-2 max-h-64 overflow-y-auto">${recentEquipmentHTML}</div></div>
           <div class="flex flex-wrap gap-2 mt-4"><button type="button" onclick="JobsModule.generatePDFReport('${esc(job.id)}')" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold">▤ Generar informe PDF</button>${Helpers.isPausedTail(job) ? `<button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.resume('${esc(job.id)}')" class="flex-1 min-w-[120px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">▶ Reanudar tarea</button>` : ''}<button type="button" onclick="JobsModule.closeDetail()" class="flex-1 min-w-[90px] px-3 py-2.5 rounded-xl border text-sm">Cerrar</button><button type="button" onclick="document.getElementById('job-detail-modal').remove();JobsModule.openModal('${esc(job.id)}')" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">✎ EDITAR TAREA</button></div>
@@ -4661,7 +4703,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if(show('annotations') && String(job.annotations||'').trim())sections.push(`<h2>Anotaciones</h2><p class="description">${esc(job.annotations)}</p>`);
         if(show('materials'))sections.push(`<h2>Materiales y repuestos</h2><table><thead><tr><th>Material</th><th>Cantidad</th></tr></thead><tbody>${materials}</tbody></table>`);
         if(show('expenses'))sections.push(`<h2>Gastos asociados</h2><table><thead><tr><th>Tipo</th>${show('expense-concepts')?'<th>Concepto</th><th>Importe</th>':''}</tr></thead><tbody>${expenses}</tbody></table>`);
-        if(show('receipts')){const receipts=(job.expenses||[]).filter(e=>e.receiptImage);if(receipts.length)sections.push(`<h2>Justificantes fotográficos</h2><div class="photos">${receipts.map((e,i)=>`<div class="photo"><img src="${esc(e.receiptImage)}" alt="Justificante ${i+1}"></div>`).join('')}</div>`);}
+        if(show('receipts')){const receipts=(job.expenses||[]).filter(e=>e.receiptPhotoId||e.receiptDriveFileId||e.receiptImage);if(receipts.length){const receiptCards=[];for(let i=0;i<receipts.length;i++){try{const blob=await ExpensesModule.getReceiptBlob(receipts[i]);if(blob){const data=await PhotoManager.blobBase64(blob);receiptCards.push(`<div class="photo"><img src="data:${esc(blob.type||'image/jpeg')};base64,${data}" alt="Justificante ${i+1}"></div>`);}}catch(err){console.warn('No se pudo incluir un ticket en el informe',err);}}if(receiptCards.length)sections.push(`<h2>Justificantes fotográficos</h2><div class="photos">${receiptCards.join('')}</div>`);}}
         if(show('include-photos')&&selected.length)sections.push(`<h2>Fotografías de la tarea</h2><div class="photos">${selected.map((p,i)=>`<div class="photo" data-photo="${esc(p.id)}"><img alt="Fotografía ${i+1}"></div>`).join('')}</div>`);
         const signatures=(show('signature-tech')||show('signature-client'))?`<div class="signatures">${show('signature-tech')?'<div><b>Firma del técnico</b><div class="sign-line"></div></div>':''}${show('signature-client')?'<div><b>Firma del cliente</b><div class="sign-line"></div></div>':''}</div>`:'';
         const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe de tarea</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172033;margin:0}h1{font-size:22px;margin:0 0 6px}h2{font-size:14px;border-bottom:1px solid #cbd5e1;padding-bottom:5px;margin-top:22px;break-after:avoid}table{width:100%;border-collapse:collapse}td,th{padding:7px;border:1px solid #dbe2ea;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.field{background:#f4f6f8;padding:9px;border-radius:6px;margin:5px 0}.photos{display:grid;grid-template-columns:${size};gap:12px}.photo{break-inside:avoid;display:flex;align-items:center;justify-content:center;min-height:70px}.photo img{display:block;max-width:100%;max-height:${maxH}px;width:auto;height:auto;object-fit:contain}.muted{color:#64748b}.description{white-space:pre-wrap;overflow-wrap:anywhere}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:42px;break-inside:avoid}.sign-line{border-bottom:1px solid #334155;height:55px;margin-top:20px}@media print{body{margin:0}.photo{break-inside:avoid}}</style></head><body><h1>Informe de tarea</h1>${show('generated-date')?`<p class="muted">Generado el ${new Date().toLocaleString('es-ES')}</p>`:''}${sections.join('')}${signatures}</body></html>`;
@@ -4752,7 +4794,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           delBtn.classList.remove('hidden');
 
           (job.materials || []).forEach(m => this.addMaterialRow(m.sku, m.qty, Number(m.deductedQty)||0, Number(m.pendingNfcQty)||0));
-          (job.expenses || []).forEach(ex => this.addExpenseRow(ex.type, ex.amount, ex.concept || '', ex.id, ex.receiptImage || null));
+          (job.expenses || []).forEach(ex => this.addExpenseRow(ex.type, ex.amount, ex.concept || '', ex.id, (ex.receiptPhotoId || ex.receiptDriveFileId) ? '__stored_receipt__' : null));
         } else {
           document.getElementById('job-modal-title').textContent = 'Nueva Tarea / Avería';
           document.getElementById('job-id').value = '';
@@ -4833,6 +4875,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           <button type="button" onclick="this.parentElement.remove(); JobsModule.updateExpensesSubtotal();" class="sm:col-span-1 py-1 text-slate-400 hover:text-rose-600 text-xs font-bold text-center">✕</button>
         `;
         container.appendChild(row);
+        if(receiptImage==='__stored_receipt__' && expId){
+          const ex=State.expenses.find(item=>item.id===expId)||State.jobs.flatMap(j=>j.expenses||[]).find(item=>item.id===expId);
+          if(ex) ExpensesModule.getReceiptBlob(ex).then(blob=>{const img=row.querySelector('.jexp-preview');if(blob&&img){img.src=URL.createObjectURL(blob);img.classList.remove('hidden');}}).catch(()=>{});
+        }
         row.querySelector('.jexp-remove-receipt')?.addEventListener('click',()=>{row.dataset.removeReceipt='1';row.querySelectorAll('.jexp-receipt').forEach(x=>x.value='');const img=row.querySelector('.jexp-preview');if(img){img.src='';img.classList.add('hidden');}row.querySelector('.jexp-remove-receipt')?.classList.add('hidden');});
         row.querySelectorAll('.jexp-receipt').forEach(fileInput => fileInput.addEventListener('change', () => {
           const file = fileInput.files?.[0]; if (!file || !file.type.startsWith('image/')) return;
@@ -5149,15 +5195,21 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const amount = parseFloat(r.querySelector('.jexp-amount')?.value) || 0;
           if (amount > 0) {
             const previous = existing?.expenses?.find(x => x.id === r.dataset.expId) || State.expenses.find(x => x.id === r.dataset.expId) || {};
-            let receiptImage = r.dataset.removeReceipt === '1' ? null : (previous.receiptImage || null);
+            let receiptPhotoId = r.dataset.removeReceipt === '1' ? null : (previous.receiptPhotoId || null);
+            let receiptPhotoCreatedAt = r.dataset.removeReceipt === '1' ? null : (previous.receiptPhotoCreatedAt || null);
+            let receiptDriveFileId = r.dataset.removeReceipt === '1' ? null : (previous.receiptDriveFileId || null);
+            let receiptBlob = null;
             if(r.dataset.removeReceipt === '1' && previous.receiptDriveFileId) ExpensesModule.queueReceiptPhotoDeletion(previous.receiptDriveFileId);
             const file = Array.from(r.querySelectorAll('.jexp-receipt')).map(input => input.files?.[0]).find(Boolean);
             if (file) {
               if (!file.type.startsWith('image/')) { Helpers.toast('El recibo debe ser una imagen', 'warning'); return; }
-              try { const compressed = await PhotoManager.compress(file); receiptImage = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(compressed); }); if(previous.receiptDriveFileId)ExpensesModule.queueReceiptPhotoDeletion(previous.receiptDriveFileId); }
+              try { receiptBlob = await PhotoManager.compress(file); if(previous.receiptDriveFileId)ExpensesModule.queueReceiptPhotoDeletion(previous.receiptDriveFileId); receiptPhotoId=Helpers.uid('expensephoto'); receiptPhotoCreatedAt=Date.now(); receiptDriveFileId=null; }
               catch (error) { Helpers.toast(error.message || 'No se pudo comprimir el recibo', 'warning'); return; }
             }
-            expenses.push({ id: r.dataset.expId || Helpers.uid('jexp'), type: Helpers.resolveExpenseType(r.querySelector('.jexp-type')?.value), amount, concept: (r.querySelector('.jexp-concept')?.value || '').trim(), receiptImage, receiptDriveFileId: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptDriveFileId || null), receiptPhotoId: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptPhotoId || null), receiptPhotoCreatedAt: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptPhotoCreatedAt || null), receiptSyncStatus: (r.dataset.removeReceipt === '1' || file) ? null : (previous.receiptSyncStatus || null) });
+            const expenseId=r.dataset.expId || Helpers.uid('jexp');
+            if(receiptBlob){const holder={id:expenseId,receiptPhotoId,receiptPhotoCreatedAt};await ExpensesModule.storeReceiptBlob(holder,receiptBlob);}
+            if(r.dataset.removeReceipt==='1' && previous.receiptPhotoId) PhotoManager.remove('expense-receipt:'+previous.receiptPhotoId).catch(()=>{});
+            expenses.push({ id: expenseId, type: Helpers.resolveExpenseType(r.querySelector('.jexp-type')?.value), amount, concept: (r.querySelector('.jexp-concept')?.value || '').trim(), receiptDriveFileId, receiptPhotoId, receiptPhotoCreatedAt, receiptSyncStatus: receiptDriveFileId ? 'synced' : (receiptPhotoId ? 'pending' : null) });
           }
         }
 
@@ -8651,7 +8703,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         return Boolean(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
       },
 
-      start() {
+      async start() {
+        try { await Storage.ready; } catch(_e) { this.setStatus('error','No se pudieron preparar los tickets locales'); return; }
         this.load();
         this.setStatus(this.configured() ? 'syncing' : 'off');
         setTimeout(()=>TaskPhotoRetention.start(),1200);
@@ -8719,7 +8772,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             this.setStatus('ok');
             return;
           }
-          this.applyData(res.data, res.rev);
+          await this.applyData(res.data, res.rev);
         } catch (e) {
           console.error('Drive pull:', e);
           this.setStatus(navigator.onLine ? 'error' : 'offline', e.message);
@@ -8755,7 +8808,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         }
       },
 
-      applyData(data, rev) {
+      async applyData(data, rev) {
         // Antes de aceptar datos remotos, guardar la versión local completa para
         // poder recuperarla aunque el usuario haya cerrado el aviso demasiado pronto.
         try {
@@ -8765,11 +8818,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             localStorage.setItem('mantenipro_local_recovery', old);
           }
         } catch (_e) {}
-        localStorage.setItem(Storage.KEY, JSON.stringify(data));
+        // Storage.init recibe el snapshot remoto en memoria, migra los tickets a IndexedDB y guarda después solo metadatos.
+        const incoming=JSON.stringify(data);
         this.meta = { rev: rev, dirty: false };
         this.saveMeta();
         this.quiet = true;
-        try { Storage.init(); } finally { this.quiet = false; }
+        try { Storage.init(incoming); await Storage.ready; } finally { this.quiet = false; }
         UI.refreshAll();
         this.setStatus('ok');
         Helpers.toast('Datos actualizados desde Google Drive', 'success');
