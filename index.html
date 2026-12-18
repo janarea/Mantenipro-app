@@ -3222,6 +3222,26 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         return document.getElementById('expenses-month-picker')?.value || State.selectedExpenseMonth || Helpers.currentMonthStr();
       },
 
+      updateDashboardSummary(summary, monthVal) {
+        // Mantiene sincronizada la tarjeta del panel aunque los gastos se
+        // actualicen desde la propia pantalla de Gastos o desde una tarea.
+        const total = document.getElementById('kpi-monthly-expenses');
+        const count = document.getElementById('kpi-monthly-expenses-sub');
+        const label = document.getElementById('dash-expenses-month-label');
+        const dashTotal = document.getElementById('dash-expenses-total');
+        const breakdown = document.getElementById('dash-expenses-breakdown');
+        if (total) total.textContent = Helpers.formatCurrency(summary.total);
+        if (count) count.textContent = `${summary.items.length} registros en ${Helpers.formatMonthLabel(monthVal)}`;
+        if (label) label.textContent = Helpers.formatMonthLabel(monthVal);
+        if (dashTotal) dashTotal.textContent = Helpers.formatCurrency(summary.total);
+        if (breakdown) breakdown.innerHTML = EXPENSE_TYPES.map(t => {
+          const meta = EXPENSE_META[t];
+          const amt = summary.byType[t] || 0;
+          const pct = summary.total > 0 ? Math.min(100, Math.round((amt / summary.total) * 100)) : 0;
+          return `<div class="space-y-1"><div class="flex items-center justify-between text-xs"><span class="font-semibold text-slate-700">${meta.label}</span><span class="font-bold text-slate-900">${Helpers.formatCurrency(amt)} <span class="text-[10px] font-medium text-slate-400">(${pct}%)</span></span></div><div class="w-full h-1.6 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${meta.barClass} rounded-full" style="width: ${pct}%"></div></div></div>`;
+        }).join('');
+      },
+
       getMonthlySummary(ymStr = null) {
         const targetMonth = ymStr || this.getSelectedMonth();
         // Los gastos de intervención pueden estar guardados dentro de cada tarea.
@@ -3315,6 +3335,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         State.selectedExpenseMonth = monthVal;
 
         const summary = this.getMonthlySummary(monthVal);
+        this.updateDashboardSummary(summary, monthVal);
         document.getElementById('exp-summary-month-label').textContent = Helpers.formatMonthLabel(monthVal);
         document.getElementById('exp-monthly-total').textContent = Helpers.formatCurrency(summary.total);
         document.getElementById('exp-monthly-count').textContent = `${summary.items.length} ${summary.items.length === 1 ? 'movimiento' : 'movimientos'} en el mes`;
@@ -3351,6 +3372,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const monthVal = this.getSelectedMonth();
         const query = Helpers.normalizeStr(document.getElementById('exp-search-input')?.value || '');
         const summary = this.getMonthlySummary(monthVal);
+        this.updateDashboardSummary(summary, monthVal);
 
         let list = [...summary.items];
         if (State.expenseTypeFilter !== 'all') {
@@ -3771,8 +3793,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       render() {
         document.getElementById('dash-today-label').textContent = Helpers.formatDateLong(Helpers.relDate(0));
 
-        const now = new Date();
-        const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        // El panel principal debe usar el mismo mes seleccionado y la misma
+        // fuente de datos que la pantalla Gastos, no recalcularlo por separado.
+        const monthPrefix = ExpensesModule.getSelectedMonth();
         const today = Helpers.relDate(0);
 
         const completedMonth = State.jobs.filter(j => Helpers.isJobCompleted(j) && j.date.startsWith(monthPrefix));
