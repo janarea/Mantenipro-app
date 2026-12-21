@@ -2316,8 +2316,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
             AnalyticsModule.ensureWorkdayHistory();
             this.syncAllInstallationsWithSchema();
-            // Migrar tickets Base64 a IndexedDB antes de reescribir el almacenamiento ligero.
-            this.ready = Promise.resolve().then(() => ExpensesModule.migrateLegacyReceipts()).then(() => TechnicalDocsModule.migrateLegacy()).then(() => { this.save(); try { UI.refreshAll(); } catch(_e) {} }).catch(err => { console.error('No se pudieron migrar algunos tickets; se conserva el respaldo original:', err); throw err; });
+            // Las migraciones pesadas se ejecutan después de mostrar la interfaz.
+            // No se vuelve a refrescar toda la aplicación al terminar.
+            this.ready = new Promise(resolve => setTimeout(resolve, 900))
+              .then(() => ExpensesModule.migrateLegacyReceipts())
+              .then(() => TechnicalDocsModule.migrateLegacy())
+              .then(() => { this.save(); })
+              .catch(err => { console.error('No se pudieron migrar algunos tickets; se conserva el respaldo original:', err); });
             return;
           } catch (e) {
             console.error('Error leyendo localStorage:', e);
@@ -9127,14 +9132,17 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     document.addEventListener('DOMContentLoaded', () => {
       DriveSync.quiet = true;
       try { Storage.init(); } finally { DriveSync.quiet = false; }
-      DriveSync.start();
       SettingsModule.applyTheme();
       PWAModule.init();
-      UI.refreshAll();
+      // Primero se dibuja únicamente la vista visible; el resto se renderiza
+      // al entrar en cada apartado mediante la navegación habitual.
+      UI.refreshCurrent();
       NotificationsModule.init();
       NotesTasksModule.startLocationWatch(false);
       NFCModule.init();
-      VersionModule.check();
+      // Drive y tareas de mantenimiento arrancan después del primer pintado.
+      setTimeout(() => DriveSync.start(), 1400);
+      setTimeout(() => VersionModule.check(), 1800);
     });
 
     // Navegación táctil del calendario: izquierda = día siguiente; derecha = día anterior.
