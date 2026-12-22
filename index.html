@@ -1,13 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <!-- Aislamiento local exclusivo de la aplicación de pruebas -->
-  <script>
-  (()=>{const P='mpro_test_270_';const lp=Storage.prototype;const g=lp.getItem,st=lp.setItem,rm=lp.removeItem;lp.getItem=function(k){return g.call(this,P+String(k))};lp.setItem=function(k,v){return st.call(this,P+String(k),v)};lp.removeItem=function(k){return rm.call(this,P+String(k))};const idb=window.indexedDB;if(idb&&idb.open){const op=idb.open.bind(idb);idb.open=(name,version)=>op(P+String(name),version);const del=idb.deleteDatabase.bind(idb);idb.deleteDatabase=name=>del(P+String(name));}
-  })();
-  </script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1d4ed8">
@@ -20,7 +13,7 @@
   <link id="dynamic-manifest-link" rel="manifest">
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
-  <title>ManteniPro 2.7.0 · PRUEBAS DRIVE DIRECTO | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos · PRUEBAS AISLADAS</title>
+  <title>ManteniPro 2.7.0 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2323,13 +2316,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
             AnalyticsModule.ensureWorkdayHistory();
             this.syncAllInstallationsWithSchema();
-            // Las migraciones pesadas se ejecutan después de mostrar la interfaz.
-            // No se vuelve a refrescar toda la aplicación al terminar.
-            this.ready = new Promise(resolve => setTimeout(resolve, 900))
-              .then(() => ExpensesModule.migrateLegacyReceipts())
-              .then(() => TechnicalDocsModule.migrateLegacy())
-              .then(() => { this.save(); })
-              .catch(err => { console.error('No se pudieron migrar algunos tickets; se conserva el respaldo original:', err); });
+            // Migrar tickets Base64 a IndexedDB antes de reescribir el almacenamiento ligero.
+            this.ready = Promise.resolve().then(() => ExpensesModule.migrateLegacyReceipts()).then(() => TechnicalDocsModule.migrateLegacy()).then(() => { this.save(); try { UI.refreshAll(); } catch(_e) {} }).catch(err => { console.error('No se pudieron migrar algunos tickets; se conserva el respaldo original:', err); throw err; });
             return;
           } catch (e) {
             console.error('Error leyendo localStorage:', e);
@@ -5594,7 +5582,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async put(record) { const db = await this.db(); return new Promise((resolve,reject)=>{ const tx=db.transaction(this.STORE,'readwrite'); tx.objectStore(this.STORE).put(record); tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error); }); },
       async get(id) { const db=await this.db(); return new Promise((resolve,reject)=>{ const r=db.transaction(this.STORE).objectStore(this.STORE).get(id); r.onsuccess=()=>resolve(r.result||null); r.onerror=()=>reject(r.error); }); },
       async exportAll() {
-        // Recover cloud-only photographs and receipts first, so the backup is complete.
+        // Recover from Drive first when an image is cloud-only, so the backup is complete.
         for (const entity of [...(State.installations||[]), ...(State.inventory||[]), ...(State.jobs||[])]) {
           for (const meta of (entity.photos||[])) {
             let local=await this.get(meta.id);
@@ -5605,15 +5593,6 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
             }
             if (!local?.blob) throw new Error(`Falta el archivo de la fotografía ${meta.name||meta.id}; no se puede garantizar una copia completa.`);
           }
-        }
-        for (const ex of (State.expenses||[])) {
-          if (!ex?.receiptPhotoId && !ex?.receiptDriveFileId) continue;
-          let local=await this.get('expense-receipt:'+String(ex.receiptPhotoId||ex.id||''));
-          if (!local?.blob && ex.receiptDriveFileId) {
-            const recovered=await ExpensesModule.getReceiptBlob(ex);
-            if (recovered) local=await this.get('expense-receipt:'+String(ex.receiptPhotoId||ex.id||''));
-          }
-          if (!local?.blob) throw new Error(`No se pudo recuperar el justificante fotográfico del gasto ${ex.id||''}; no se puede garantizar una copia completa.`);
         }
         const db=await this.db();
         const records=await new Promise((resolve,reject)=>{const r=db.transaction(this.STORE).objectStore(this.STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);});
@@ -8849,60 +8828,279 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       }
     };
 
-    // Google Drive directo: build aislada de pruebas. No utiliza Apps Script.
+    // Sincronización y copias con Google Drive (mediante Google Apps Script propio)
     const DriveSync = {
-      CFG_KEY:'mantenipro_direct_drive_cfg', META_KEY:'mantenipro_direct_drive_meta',
-      CLIENT_ID:'948648801124-1ajlramtd2paq7irosc2giaq5agtg1fu.apps.googleusercontent.com',
-      SCOPES:'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly',
-      cfg:{folderId:'',folderName:'ManteniPro_Pruebas'}, meta:{rev:null,dirty:false}, token:'',tokenClient:null,
-      dataFileId:'',photosFolderId:'',technicalDocsFolderId:'',backupsFolderId:'',accountEmail:'',accountName:'',authExpired:false,tokenExpiresAt:0,refreshTimer:null,tokenPromise:null,authEverGranted:false,ensurePromise:null, pushing:false,pulling:false,timer:null,quiet:false,seq:0,status:'off',lastMsg:'',started:false,
-      load(){try{const c=JSON.parse(localStorage.getItem(this.CFG_KEY)||'null');if(c)this.cfg={...this.cfg,...c};}catch(e){}try{const m=JSON.parse(localStorage.getItem(this.META_KEY)||'null');if(m)this.meta={rev:m.rev??null,dirty:!!m.dirty};}catch(e){}try{const a=JSON.parse(localStorage.getItem('mantenipro_direct_drive_auth')||'null');if(a){this.accountEmail=a.email||'';this.authEverGranted=!!a.granted;}}catch(e){}},
-      saveAuthInfo(){try{localStorage.setItem('mantenipro_direct_drive_auth',JSON.stringify({email:this.accountEmail,granted:!!this.authEverGranted}));}catch(e){}},
-      saveCfg(){try{localStorage.setItem(this.CFG_KEY,JSON.stringify(this.cfg));}catch(e){}},saveMeta(){try{localStorage.setItem(this.META_KEY,JSON.stringify(this.meta));}catch(e){}},
-      configured(){return !!(this.token&&this.cfg.folderId)},
-      renderAccountLine(){const el=document.getElementById('drive-account');if(!el)return;const email=this.accountEmail||'No identificada';const state=this.authExpired?'Sesión caducada · vuelve a conectar':(this.token?'Conectada':'Sin conectar');el.innerHTML='<span style="font-weight:600;color:#334155">Cuenta Google:</span> '+(this.accountEmail?'<strong>'+String(email).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</strong>':'<span style="color:#64748b">'+email+'</span>')+'<br><span style="color:'+(this.authExpired?'#b91c1c':(this.token?'#047857':'#64748b'))+'">'+state+'</span>';},
-      setStatus(s,msg=''){this.status=s;this.lastMsg=msg;const map={off:['☁️ —','Sin conectar'],ok:['☁️ ✓','Conectado con Google Drive'],syncing:['☁️ …','Sincronizando…'],offline:['☁️ ✕','Sin conexión: se sincronizará al volver'],error:['☁️ !','Error de Drive']};const v=map[s]||map.off;const b=document.getElementById('drive-badge');if(b){b.textContent=v[0];b.title=v[1]+(msg?': '+msg:'');}const st=document.getElementById('drive-dlg-status');if(st)st.textContent=v[1]+(msg?' · '+msg:'');this.renderAccountLine();},
-      async loadAccountInfo(){const info=await this.apiJson('about?fields=user(displayName,emailAddress)');this.accountEmail=info.user?.emailAddress||'';this.accountName=info.user?.displayName||'';this.authExpired=false;this.saveAuthInfo();this.renderAccountLine();return info.user||null;},
-      hasLocalData(){return [State.jobs,State.inventory,State.installations,State.expenses,State.categories].some(a=>Array.isArray(a)&&a.length>0)},
-      isTyping(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));},
-      async start(){try{await Storage.ready;}catch(e){this.setStatus('error','No se pudieron preparar los datos locales');return;}this.load();this.setStatus('off',this.accountEmail?'Recuperando sesión de Google…':'Pulsa Conectar y elige la cuenta de pruebas');setTimeout(()=>TaskPhotoRetention.start(),1200);if(!this.started){this.started=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&this.authEverGranted){this.ensureFreshToken().then(()=>{if(this.configured())this.pull(false)}).catch(()=>{});}});window.addEventListener('online',()=>{if(this.authEverGranted){this.ensureFreshToken().then(()=>{if(this.configured())this.pull(false)}).catch(()=>{});setTimeout(()=>{PhotoManager.syncAll();PhotoManager.processDeleteQueue();ExpensesModule.syncAllReceiptPhotos();TaskPhotoRetention.purge();},2500)}});}if(this.authEverGranted&&this.accountEmail&&navigator.onLine){this.waitForGoogleOAuth().then(()=>this.refreshToken(false)).then(()=>this.afterAuthorization(false)).catch(e=>{this.authExpired=true;this.setStatus('error','No se pudo reactivar la sesión automáticamente. '+(e.message||'Google requiere volver a autorizar.'));});}},
-      async waitForGoogleOAuth(){for(let i=0;i<60;i++){if(window.google?.accounts?.oauth2)return true;await new Promise(resolve=>setTimeout(resolve,200));}throw new Error('El servicio de acceso de Google no ha terminado de cargar.');},
-      initTokenClient(){if(!window.google?.accounts?.oauth2)throw new Error('No se ha cargado el acceso de Google. Comprueba la conexión y vuelve a intentarlo.');if(!this.tokenClient)this.tokenClient=google.accounts.oauth2.initTokenClient({client_id:this.CLIENT_ID,scope:this.SCOPES,include_granted_scopes:true,callback:r=>{const pending=this.tokenPromise;this.tokenPromise=null;if(r.error||!r.access_token){this.authExpired=true;this.renderAccountLine();this._tokenReject?.(new Error(r.error_description||r.error||'Google no ha concedido un token de acceso.'));this._tokenResolve=null;this._tokenReject=null;this.tokenPromise=null;return;}this.token=r.access_token;this.tokenExpiresAt=Date.now()+(Math.max(60,Number(r.expires_in)||3600)*1000);this.authExpired=false;this.authEverGranted=true;this.scheduleRefresh();this.saveAuthInfo();this.renderAccountLine();this._tokenResolve?.(r);this._tokenResolve=null;this._tokenReject=null;this.tokenPromise=null;},error_callback:e=>{const pending=this.tokenPromise;this.tokenPromise=null;this.authExpired=true;this.renderAccountLine();this._tokenReject?.(new Error(e.message||e.type||'No se pudo obtener el token de Google.'));this._tokenResolve=null;this._tokenReject=null;this.tokenPromise=null;}});},
-      refreshToken(interactive=false){if(this.tokenPromise)return this.tokenPromise;this.initTokenClient();this.tokenPromise=new Promise((resolve,reject)=>{this._tokenResolve=resolve;this._tokenReject=reject;});const promise=this.tokenPromise;try{this.tokenClient.requestAccessToken({prompt:interactive?'select_account':''});}catch(e){this.tokenPromise=null;this._tokenReject=null;throw e;}return promise;},
-      scheduleRefresh(){clearTimeout(this.refreshTimer);if(!this.tokenExpiresAt)return;const delay=Math.max(30000,this.tokenExpiresAt-Date.now()-5*60*1000);this.refreshTimer=setTimeout(()=>{if(document.visibilityState!=='hidden'&&navigator.onLine)this.refreshToken(false).catch(e=>{this.authExpired=true;this.setStatus('error','No se pudo renovar automáticamente la sesión de Google. '+(e.message||''));});},delay);},
-      async ensureFreshToken(){if(this.token&&this.tokenExpiresAt>Date.now()+90000)return true;await this.refreshToken(false);return true;},
-      async afterAuthorization(interactive){await this.loadAccountInfo();await this.ensureRootFolder();this.setStatus('ok','Cuenta autorizada · '+this.cfg.folderName);await this.pull(!!interactive);setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},1200);this.loadCopies();},
-      async connect(){try{await this.refreshToken(true);await this.afterAuthorization(true);}catch(e){this.setStatus('error',e.message||'No se pudo conectar con Google');}},
-      async api(path,options={},retry=true){if(!this.token){if(this.authEverGranted&&retry){await this.refreshToken(false);}else throw new Error('Conecta primero con la cuenta Google de pruebas.');}let r;const isUpload=String(path).startsWith('upload/');const url=isUpload?'https://www.googleapis.com/upload/drive/v3/'+String(path).slice(7):'https://www.googleapis.com/drive/v3/'+path;try{r=await fetch(url,{...options,headers:{Authorization:'Bearer '+this.token,...(options.headers||{})}});}catch(e){throw new Error('No se pudo completar la petición a Google Drive ('+(options.method||'GET')+' '+(isUpload?'/upload/drive/v3/'+String(path).slice(7):'/drive/v3/'+path)+'). Comprueba la conexión y vuelve a intentarlo. Detalle: '+(e?.message||'Failed to fetch'));}if(!r.ok){let d={};try{d=await r.json()}catch(e){}if(r.status===401&&retry&&this.authEverGranted){this.authExpired=true;this.renderAccountLine();try{await this.refreshToken(false);return this.api(path,options,false);}catch(refreshError){this.authExpired=true;this.setStatus('error','Google rechazó la sesión y no se pudo renovar automáticamente. '+(refreshError.message||''));throw refreshError;}}if(r.status===401){this.authExpired=true;this.setStatus('error','Sesión de Google caducada. Se intentó renovar automáticamente, pero Google no lo permitió.');}throw new Error(d.error?.message||('Google Drive '+r.status));}return r;},
-      async apiJson(path,options={}){const r=await this.api(path,options);return r.json();},
-      qstr(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'");},
-      async findChild(parent,name,mime){const q=`'${this.qstr(parent)}' in parents and name='${this.qstr(name)}' and trashed=false`;const p=new URLSearchParams({q,pageSize:'100',fields:'files(id,name,mimeType,webViewLink,parents)'});const d=await this.apiJson('files?'+p);return (d.files||[]).find(f=>!mime||f.mimeType===mime)||null;},
-      async makeFolder(parent,name){const found=await this.findChild(parent,name,'application/vnd.google-apps.folder');if(found)return found;return this.apiJson('files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parent]})});},
-      async ensureFolderPath(parent,names){let current=parent;for(const name of names){const folder=await this.makeFolder(current,name);current=folder.id;}return current;},
-      async ensureRootFolder(){if(this.ensurePromise)return this.ensurePromise;this.ensurePromise=(async()=>{let root=this.cfg.folderId?await this.apiJson('files/'+encodeURIComponent(this.cfg.folderId)+'?fields=id,name,mimeType,trashed').catch(()=>null):null;if(!root||root.trashed||root.mimeType!=='application/vnd.google-apps.folder'){root=await this.findChild('root','ManteniPro_Pruebas','application/vnd.google-apps.folder');if(!root)root=await this.apiJson('files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'ManteniPro_Pruebas',mimeType:'application/vnd.google-apps.folder'})});this.cfg.folderId=root.id;this.cfg.folderName=root.name;this.saveCfg();}const ph=await this.makeFolder(root.id,'Fotografias');const td=await this.makeFolder(root.id,'DocumentacionTecnica');const bk=await this.makeFolder(root.id,'Copias');this.photosFolderId=ph.id;this.technicalDocsFolderId=td.id;this.backupsFolderId=bk.id;return root;})();try{return await this.ensurePromise;}finally{this.ensurePromise=null;}},
-      async listChildren(folderId){const id=folderId||'root';const q=`'${this.qstr(id)}' in parents and trashed=false`;const p=new URLSearchParams({q,pageSize:'1000',orderBy:'folder,name',fields:'nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink,parents)'});let all=[],next='';do{if(next)p.set('pageToken',next);const d=await this.apiJson('files?'+p);all.push(...(d.files||[]));next=d.nextPageToken||'';}while(next);return all.sort((a,b)=>{const af=a.mimeType==='application/vnd.google-apps.folder',bf=b.mimeType==='application/vnd.google-apps.folder';return af===bf?a.name.localeCompare(b.name,'es'):af?-1:1;});},
-      async readJsonFile(id){const r=await this.api('files/'+encodeURIComponent(id)+'?alt=media');return r.json();},
-      async writeJsonFile(parent,name,obj,id=null){const body=JSON.stringify(obj);const boundary='mp_'+Math.random().toString(36).slice(2);const meta={name,mimeType:'application/json',...(id?{}:{parents:[parent]})};const multipart='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+boundary+'--';const path='upload/files'+(id?'/'+encodeURIComponent(id):'')+'?uploadType=multipart&fields=id,name';const f=await this.apiJson(path,{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:multipart});return f.id;},
-      async call(payload){if(!this.configured())throw new Error('Conecta primero con Google Drive.');await this.ensureRootFolder();switch(payload.action){
-        case 'get':{let f=await this.findChild(this.cfg.folderId,'mantenipro_datos_prueba.json');if(!f)return{ok:true,data:null,rev:0};this.dataFileId=f.id;const o=await this.readJsonFile(f.id);return{ok:true,data:o.data??null,rev:Number(o.rev)||0};}
-        case 'put':{let f=await this.findChild(this.cfg.folderId,'mantenipro_datos_prueba.json');let old={rev:0};if(f){this.dataFileId=f.id;try{old=await this.readJsonFile(f.id)}catch(e){}}const rev=Number(old.rev)||0;if(!payload.force&&Number(payload.baseRev||0)!==rev)return{ok:true,conflict:true,rev};const next=rev+1;this.dataFileId=await this.writeJsonFile(this.cfg.folderId,'mantenipro_datos_prueba.json',{rev:next,data:payload.data,updatedAt:Date.now()},f?.id||null);return{ok:true,rev:next};}
-        case 'uploadPhoto':{const bytes=Uint8Array.from(atob(payload.data||''),c=>c.charCodeAt(0));const blob=new Blob([bytes],{type:payload.mimeType||'application/octet-stream'});const isDoc=payload.entityType==='technical-documents';const typeMap={jobs:'Tareas',installations:'Instalaciones',inventory:'Almacen',expenses:'Gastos'};const type=typeMap[payload.entityType];if(!isDoc&&!type)throw new Error('Tipo de archivo no válido para la estructura de Drive.');let targetFolder;if(isDoc)targetFolder=this.technicalDocsFolderId;else if(type==='Gastos')targetFolder=await this.ensureFolderPath(this.photosFolderId,['Gastos']);else targetFolder=await this.ensureFolderPath(this.photosFolderId,[type,String(payload.entityId||'sin_id').replace(/[^a-zA-Z0-9_-]/g,'_')]);const name=isDoc?String(payload.name||('doc-'+payload.photoId)).replace(/[\\/:*?"<>|]/g,'_'):String(payload.photoId||Date.now())+'.jpg';const boundary='mp_'+Math.random().toString(36).slice(2);const meta={name,mimeType:blob.type,parents:[targetFolder]};const pre='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+blob.type+'\r\n\r\n';const post='\r\n--'+boundary+'--';const body=new Blob([pre,blob,post]);const f=await this.apiJson('upload/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});return{ok:true,fileId:f.id};}
-        case 'getPhoto':{const r=await this.api('files/'+encodeURIComponent(payload.fileId)+'?alt=media');const b=new Uint8Array(await r.arrayBuffer());let bin='';for(let i=0;i<b.length;i+=0x8000)bin+=String.fromCharCode(...b.subarray(i,i+0x8000));return{ok:true,data:btoa(bin),mimeType:r.headers.get('content-type')||'application/octet-stream'};}
-        case 'deletePhoto':await this.api('files/'+encodeURIComponent(payload.fileId),{method:'DELETE'});return{ok:true};
-        case 'browseDrive':{const id=payload.folderId||'root';const all=await this.listChildren(id);const cur=id==='root'?{id:'',name:'Mi unidad'}:await this.apiJson('files/'+encodeURIComponent(id)+'?fields=id,name').catch(()=>({id,name:'Carpeta'}));return{ok:true,currentFolder:cur,folders:all.filter(f=>f.mimeType==='application/vnd.google-apps.folder'),files:all.filter(f=>f.mimeType!=='application/vnd.google-apps.folder').map(f=>({...f,url:f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view')}))};}
-        case 'backupNow':{const f=await this.findChild(this.cfg.folderId,'mantenipro_datos_prueba.json');if(!f)throw new Error('Todavía no hay datos sincronizados para copiar.');const o=await this.readJsonFile(f.id);o.rev=Number(this.meta.rev??o.rev)||0;o.updatedAt=Date.now();o.device=o.device||'drive-direct';o.data=Storage.snapshot();o.photoBlobs=await PhotoManager.exportAll();o.backupFormat=2;o.backupCreatedAt=Date.now();const day=new Date().toISOString().slice(0,10);const name='copia_'+day+'.json';const previous=await this.findChild(this.backupsFolderId,name);await this.writeJsonFile(this.backupsFolderId,name,o,previous?.id||null);return{ok:true,photoCount:o.photoBlobs.length};}
-        case 'list':{const a=await this.listChildren(this.backupsFolderId);return{ok:true,files:a.filter(f=>f.mimeType!=='application/vnd.google-apps.folder').map(f=>f.name)};}
-        case 'getBackup':{const f=await this.findChild(this.backupsFolderId,payload.name);if(!f)throw new Error('No se encuentra la copia seleccionada.');const o=await this.readJsonFile(f.id);return{ok:true,data:o.data,rev:o.rev||0,photoBlobs:Array.isArray(o.photoBlobs)?o.photoBlobs:null,backupFormat:o.backupFormat||1};}
-        default:throw new Error('Operación de Drive no reconocida: '+payload.action);
-      }},
-      markDirty(){if(this.quiet)return;this.seq++;this.meta.dirty=true;this.saveMeta();if(!this.configured())return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(false),2500);},
-      async syncNow(){await this.pull(true);},
-      async pull(manual){if(!this.configured()||this.pushing||this.pulling)return;if(!navigator.onLine){this.setStatus('offline');return;}this.pulling=true;try{this.setStatus('syncing');const res=await this.call({action:'get'});if(res.data==null){if(this.hasLocalData())await this.push(true);else this.setStatus('ok');return;}const localRev=this.meta.rev;if(localRev===res.rev){if(this.meta.dirty)await this.push(false);else this.setStatus('ok');return;}if(localRev!=null&&res.rev<localRev){await this.push(true);return;}const conflict=this.hasLocalData()&&(localRev==null||this.meta.dirty);if(conflict){const useCloud=await this.ask();if(!useCloud){await this.push(true);return;}}else if(!manual&&this.isTyping()){this.setStatus('ok');return;}await this.applyData(res.data,res.rev);}catch(e){console.error('Drive pull:',e);this.setStatus(navigator.onLine?'error':'offline',e.message);}finally{this.pulling=false;}},
-      async push(force){if(!this.configured()||this.pushing)return;if(!navigator.onLine){this.setStatus('offline');return;}this.pushing=true;try{this.setStatus('syncing');const seqAt=this.seq;const res=await this.call({action:'put',baseRev:this.meta.rev||0,force:!!force,data:Storage.snapshot()});if(res.conflict){this.pushing=false;this.pulling=false;await this.pull(true);return;}this.meta={rev:res.rev,dirty:this.seq!==seqAt};this.saveMeta();this.setStatus('ok');setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},800);if(this.meta.dirty){clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(false),2500);}}catch(e){console.error('Drive push:',e);this.setStatus(navigator.onLine?'error':'offline',e.message);}finally{this.pushing=false;}},
-      async applyData(data,rev){try{const old=localStorage.getItem(Storage.KEY);if(old){localStorage.setItem('mantenipro_pre_sync_backup',old);localStorage.setItem('mantenipro_local_recovery',old);}}catch(e){}this.meta={rev,dirty:false};this.saveMeta();this.quiet=true;try{Storage.init(JSON.stringify(data));await Storage.ready;}finally{this.quiet=false;}UI.refreshAll();this.setStatus('ok');Helpers.toast('Datos actualizados desde Google Drive','success');},
-      ask(){return new Promise(resolve=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:20px"><p style="font-weight:700;font-size:15px;margin:0 0 8px">Datos distintos en este dispositivo y en Google Drive</p><p style="font-size:13px;color:#475569;margin:0 0 16px">Elige cuáles conservar. Antes de usar Drive se conserva una copia local.</p><button id="ds-cloud" style="width:100%;padding:10px;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:600;margin-bottom:8px">Usar los datos de Drive</button><button id="ds-local" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1">Mantener los de este dispositivo</button></div>';document.body.appendChild(ov);ov.querySelector('#ds-cloud').onclick=()=>{ov.remove();resolve(true)};ov.querySelector('#ds-local').onclick=()=>{ov.remove();resolve(false)};});},
-      openDialog(){if(document.getElementById('drive-dlg'))return;const ov=document.createElement('div');ov.id='drive-dlg';ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';const btn='width:100%;padding:10px;border-radius:12px;font-weight:600;font-size:13px;margin-bottom:8px;';ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:20px;max-height:92vh;overflow:auto"><p style="font-weight:700;font-size:16px;margin:0 0 5px">Google Drive · Aplicación de pruebas</p><p id="drive-dlg-status" style="font-size:12px;color:#475569;margin:0 0 8px">Cuenta independiente y carpeta ManteniPro_Pruebas.</p><div id="drive-account" style="font-size:12px;line-height:1.55;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;margin:0 0 12px"></div><p style="font-size:12px;color:#64748b;margin:0 0 12px">Esta copia utiliza conexión directa con Drive. No usa Apps Script ni la carpeta de producción.</p><button id="drive-connect" style="'+btn+'background:#1d4ed8;color:#fff">Conectar / cambiar cuenta Google</button><button id="drive-now" style="'+btn+'border:1px solid #cbd5e1">Sincronizar ahora</button><div style="border-top:1px solid #e2e8f0;margin:8px 0 10px"></div><p style="font-size:12px;font-weight:600;margin:0 0 6px">Copias de seguridad</p><button id="drive-bk" style="'+btn+'border:1px solid #cbd5e1">Hacer copia ahora</button><select id="drive-list" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px"><option value="">Conecta primero</option></select><button id="drive-restore" style="'+btn+'border:1px solid #cbd5e1">Restaurar copia elegida</button><div style="border-top:1px solid #e2e8f0;margin:8px 0 10px"></div><button id="drive-off" style="'+btn+'color:#be123c;border:1px solid #fecdd3">Desconectar cuenta</button><button id="drive-close" style="'+btn+'background:#f1f5f9">Cerrar</button></div>';document.body.appendChild(ov);const $=id=>ov.querySelector('#'+id);this.setStatus(this.status,this.lastMsg);this.renderAccountLine();$('drive-connect').onclick=()=>{try{this.connect()}catch(e){this.setStatus('error',e.message)}};$('drive-now').onclick=()=>this.pull(true);$('drive-bk').onclick=async()=>{try{this.setStatus('syncing');await this.call({action:'backupNow'});this.setStatus('ok','Copia creada');this.loadCopies()}catch(e){this.setStatus('error',e.message)}};let armed=false;$('drive-restore').onclick=async()=>{const name=$('drive-list').value;if(!name)return;if(!armed){armed=true;$('drive-restore').textContent='Pulsa otra vez para confirmar';setTimeout(()=>{armed=false;if($('drive-restore'))$('drive-restore').textContent='Restaurar copia elegida'},4000);return;}armed=false;try{this.setStatus('syncing','Restaurando datos y fotografías…');const r=await this.call({action:'getBackup',name});await this.applyData(r.data,Number(r.rev)||0);if(Array.isArray(r.photoBlobs)){await PhotoManager.importAll(r.photoBlobs);const included=new Set(r.photoBlobs.map(x=>x&&x.id).filter(Boolean));for(const entity of [...(State.installations||[]),...(State.inventory||[]),...(State.jobs||[])])for(const photo of (entity.photos||[]))if(included.has(photo.id)){photo.driveFileId=null;photo.syncStatus='pending';}for(const ex of (State.expenses||[])){const key='expense-receipt:'+String(ex.receiptPhotoId||ex.id||'');if(included.has(key)){ex.receiptDriveFileId=null;ex.receiptSyncStatus='pending';}}for(const doc of (State.technicalDocuments||[]))if(!doc.externalDriveFile&&included.has('technical-doc:'+doc.id)){doc.driveFileId=null;doc.syncStatus='pending';}Storage.save();await PhotoManager.syncAll();await ExpensesModule.syncAllReceiptPhotos();await TechnicalDocsModule.syncAll();}this.meta.dirty=true;this.saveMeta();await this.push(true);this.setStatus('ok',Array.isArray(r.photoBlobs)?`Restauración completa · ${r.photoBlobs.length} archivos fotográficos/documentales`:'Datos restaurados; copia antigua sin fotografías incluidas');}catch(e){this.setStatus('error',e.message)}};$('drive-off').onclick=()=>{if(this.token&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(this.token,()=>{});this.token='';this.accountEmail='';this.accountName='';this.authExpired=false;this.authEverGranted=false;this.tokenExpiresAt=0;clearTimeout(this.refreshTimer);localStorage.removeItem('mantenipro_direct_drive_auth');this.setStatus('off','Vuelve a conectar para continuar');ov.remove()};$('drive-close').onclick=()=>ov.remove();this.loadCopies();},
-      async loadCopies(){const sel=document.getElementById('drive-list');if(!sel)return;if(!this.configured()){sel.innerHTML='<option value="">Conecta primero</option>';return;}try{const r=await this.call({action:'list'});sel.innerHTML=r.files.length?r.files.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'">'+n.replace('copia_','').replace('.json','')+'</option>').join(''):'<option value="">Sin copias todavía</option>';}catch(e){sel.innerHTML='<option value="">No se pudo cargar</option>';}}
+      CFG_KEY: 'mantenipro_drive_cfg',
+      META_KEY: 'mantenipro_drive_meta',
+      cfg: { url: '', key: '' },
+      meta: { rev: null, dirty: false },
+      pushing: false, pulling: false, timer: null, quiet: false, seq: 0,
+      status: 'off', lastMsg: '', started: false,
+
+      load() {
+        try { const c = JSON.parse(localStorage.getItem(this.CFG_KEY) || 'null'); if (c && c.url && c.key) this.cfg = { url: c.url, key: c.key }; } catch (_e) {}
+        try { const m = JSON.parse(localStorage.getItem(this.META_KEY) || 'null'); if (m) this.meta = { rev: m.rev == null ? null : m.rev, dirty: Boolean(m.dirty) }; } catch (_e) {}
+      },
+      saveCfg() { try { localStorage.setItem(this.CFG_KEY, JSON.stringify(this.cfg)); } catch (_e) {} },
+      saveMeta() { try { localStorage.setItem(this.META_KEY, JSON.stringify(this.meta)); } catch (_e) {} },
+      configured() { return Boolean(this.cfg.url && this.cfg.key); },
+
+      setStatus(s, msg) {
+        this.status = s;
+        this.lastMsg = msg || '';
+        const map = {
+          off: ['\u2601\ufe0f \u2014', 'Sin configurar'],
+          ok: ['\u2601\ufe0f \u2713', 'Sincronizado con Google Drive'],
+          syncing: ['\u2601\ufe0f \u2026', 'Sincronizando...'],
+          offline: ['\u2601\ufe0f \u2715', 'Sin conexi\u00f3n: se sincronizar\u00e1 al volver'],
+          error: ['\u2601\ufe0f !', 'Error al sincronizar']
+        };
+        const v = map[s] || map.off;
+        const b = document.getElementById('drive-badge');
+        if (b) { b.textContent = v[0]; b.title = v[1] + (msg ? ': ' + msg : ''); }
+        const st = document.getElementById('drive-dlg-status');
+        if (st) st.textContent = v[1] + (msg ? ' \u00b7 ' + msg : '');
+      },
+
+      hasLocalData() {
+        return [State.jobs, State.inventory, State.installations, State.expenses, State.categories].some(a => Array.isArray(a) && a.length > 0);
+      },
+      isTyping() {
+        const a = document.activeElement;
+        return Boolean(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+      },
+
+      async start() {
+        try { await Storage.ready; } catch(_e) { this.setStatus('error','No se pudieron preparar los tickets locales'); return; }
+        this.load();
+        this.setStatus(this.configured() ? 'syncing' : 'off');
+        setTimeout(()=>TaskPhotoRetention.start(),1200);
+        if (!this.started) {
+          this.started = true;
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.pull(false); });
+          window.addEventListener('online', () => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); PhotoManager.processDeleteQueue(); ExpensesModule.syncAllReceiptPhotos(); TaskPhotoRetention.purge(); }, 2500); });
+        }
+        if (this.configured()) setTimeout(() => { this.pull(false); setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); }, 5000); }, 0);
+      },
+
+      async call(payload) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 40000);
+        try {
+          const r = await fetch(this.cfg.url, {
+            method: 'POST',
+            body: JSON.stringify(Object.assign({}, payload, { key: this.cfg.key })),
+            signal: ctrl.signal
+          });
+          const txt = await r.text();
+          let res;
+          try { res = JSON.parse(txt); } catch (_e) { throw new Error('Respuesta no v\u00e1lida: revisa la URL y que el acceso sea "Cualquier persona"'); }
+          if (!res.ok) throw new Error(res.error === 'clave' ? 'Clave incorrecta' : ('Error: ' + (res.error || 'desconocido')));
+          return res;
+        } finally {
+          clearTimeout(t);
+        }
+      },
+
+      markDirty() {
+        if (this.quiet) return;
+        this.seq++;
+        this.meta.dirty = true;
+        this.saveMeta();
+        if (!this.configured()) return;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.push(false), 2500);
+      },
+
+      async syncNow() { await this.pull(true); },
+
+      async pull(manual) {
+        if (!this.configured() || this.pushing || this.pulling) return;
+        if (!navigator.onLine) { this.setStatus('offline'); return; }
+        this.pulling = true;
+        try {
+          this.setStatus('syncing');
+          const res = await this.call({ action: 'get' });
+          if (res.data == null) {
+            if (this.hasLocalData()) await this.push(true); else this.setStatus('ok');
+            return;
+          }
+          const localRev = this.meta.rev;
+          if (localRev === res.rev) {
+            if (this.meta.dirty) await this.push(false); else this.setStatus('ok');
+            return;
+          }
+          if (localRev != null && res.rev < localRev) { await this.push(true); return; }
+          const conflict = this.hasLocalData() && (localRev == null || this.meta.dirty);
+          if (conflict) {
+            const useCloud = await this.ask();
+            if (!useCloud) { await this.push(true); return; }
+          } else if (!manual && this.isTyping()) {
+            this.setStatus('ok');
+            return;
+          }
+          await this.applyData(res.data, res.rev);
+        } catch (e) {
+          console.error('Drive pull:', e);
+          this.setStatus(navigator.onLine ? 'error' : 'offline', e.message);
+        } finally {
+          this.pulling = false;
+        }
+      },
+
+      async push(force) {
+        if (!this.configured() || this.pushing) return;
+        if (!navigator.onLine) { this.setStatus('offline'); return; }
+        this.pushing = true;
+        try {
+          this.setStatus('syncing');
+          const seqAt = this.seq;
+          const res = await this.call({ action: 'put', baseRev: this.meta.rev || 0, force: Boolean(force), data: Storage.snapshot() });
+          if (res.conflict) {
+            this.pushing = false;
+            this.pulling = false;
+            await this.pull(true);
+            return;
+          }
+          this.meta = { rev: res.rev, dirty: this.seq !== seqAt };
+          this.saveMeta();
+          this.setStatus('ok');
+          setTimeout(() => { PhotoManager.syncAll(); ExpensesModule.syncAllReceiptPhotos(); }, 800);
+          if (this.meta.dirty) { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(false), 2500); }
+        } catch (e) {
+          console.error('Drive push:', e);
+          this.setStatus(navigator.onLine ? 'error' : 'offline', e.message);
+        } finally {
+          this.pushing = false;
+        }
+      },
+
+      async applyData(data, rev) {
+        // Antes de aceptar datos remotos, guardar la versión local completa para
+        // poder recuperarla aunque el usuario haya cerrado el aviso demasiado pronto.
+        try {
+          const old = localStorage.getItem(Storage.KEY);
+          if (old) {
+            localStorage.setItem('mantenipro_pre_sync_backup', old);
+            localStorage.setItem('mantenipro_local_recovery', old);
+          }
+        } catch (_e) {}
+        // Storage.init recibe el snapshot remoto en memoria, migra los tickets a IndexedDB y guarda después solo metadatos.
+        const incoming=JSON.stringify(data);
+        this.meta = { rev: rev, dirty: false };
+        this.saveMeta();
+        this.quiet = true;
+        try { Storage.init(incoming); await Storage.ready; } finally { this.quiet = false; }
+        UI.refreshAll();
+        this.setStatus('ok');
+        Helpers.toast('Datos actualizados desde Google Drive', 'success');
+      },
+
+      // Avisos propios (la app no usa confirm())
+      ask() {
+        return new Promise(resolve => {
+          const ov = document.createElement('div');
+          ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+          ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:20px">' +
+            '<p style="font-weight:700;font-size:15px;margin:0 0 8px">Datos distintos en este dispositivo y en Google Drive</p>' +
+            '<p style="font-size:13px;color:#475569;margin:0 0 16px">Elige cu\u00e1les conservar. Si usas los de Drive, antes se guarda una copia de los de este dispositivo.</p>' +
+            '<button id="ds-cloud" style="width:100%;padding:10px;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:600;font-size:13px;margin-bottom:8px">Usar los datos de Drive</button>' +
+            '<button id="ds-local" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1;font-weight:600;font-size:13px">Mantener los de este dispositivo</button></div>';
+          document.body.appendChild(ov);
+          ov.querySelector('#ds-cloud').onclick = () => { ov.remove(); resolve(true); };
+          ov.querySelector('#ds-local').onclick = () => { ov.remove(); resolve(false); };
+        });
+      },
+
+      openDialog() {
+        if (document.getElementById('drive-dlg')) return;
+        const ov = document.createElement('div');
+        ov.id = 'drive-dlg';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+        const inp = 'width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;margin-bottom:10px';
+        const btn = 'width:100%;padding:9px;border-radius:12px;font-weight:600;font-size:13px;margin-bottom:8px;';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:20px;max-height:92vh;overflow:auto">' +
+          '<p style="font-weight:700;font-size:15px;margin:0 0 4px">Sincronizaci\u00f3n con Google Drive</p>' +
+          '<p id="drive-dlg-status" style="font-size:12px;color:#475569;margin:0 0 12px"></p>' +
+          '<label style="font-size:12px;font-weight:600">URL del script (acaba en /exec)</label>' +
+          '<input id="drive-url" type="url" autocomplete="off" style="' + inp + '">' +
+          '<label style="font-size:12px;font-weight:600">Clave</label>' +
+          '<input id="drive-key" type="password" autocomplete="off" style="' + inp + '">' +
+          '<button id="drive-save" style="' + btn + 'background:#1d4ed8;color:#fff">Guardar y conectar</button>' +
+          '<button id="drive-now" style="' + btn + 'border:1px solid #cbd5e1">Sincronizar ahora</button>' +
+          '<div style="border-top:1px solid #e2e8f0;margin:8px 0 10px"></div>' +
+          '<p style="font-size:12px;font-weight:600;margin:0 0 6px">Copias de seguridad en Drive</p>' +
+          '<button id="drive-bk" style="' + btn + 'border:1px solid #cbd5e1">Hacer copia ahora</button>' +
+          '<select id="drive-list" style="' + inp + 'background:#fff"><option value="">Cargando copias...</option></select>' +
+          '<button id="drive-restore" style="' + btn + 'border:1px solid #cbd5e1">Restaurar la copia elegida</button>' +
+          '<div style="border-top:1px solid #e2e8f0;margin:8px 0 10px"></div>' +
+          '<button id="drive-off" style="' + btn + 'color:#be123c;border:1px solid #fecdd3">Desconectar este dispositivo</button>' +
+          '<button id="drive-close" style="' + btn + 'background:#f1f5f9">Cerrar</button></div>';
+        document.body.appendChild(ov);
+        const $ = id => ov.querySelector('#' + id);
+        $('drive-url').value = this.cfg.url;
+        $('drive-key').value = this.cfg.key;
+        this.setStatus(this.status, this.lastMsg);
+        $('drive-close').onclick = () => ov.remove();
+        $('drive-save').onclick = async () => {
+          const url = $('drive-url').value.trim();
+          const key = $('drive-key').value.trim();
+          if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) || !key) { this.setStatus('error', 'Revisa la URL y la clave'); return; }
+          this.cfg = { url, key };
+          this.saveCfg();
+          await this.pull(true);
+          this.loadCopies();
+        };
+        $('drive-now').onclick = () => this.pull(true);
+        $('drive-bk').onclick = async () => {
+          try { this.setStatus('syncing'); await this.call({ action: 'backupNow' }); this.setStatus('ok', 'Copia creada'); this.loadCopies(); }
+          catch (e) { this.setStatus('error', e.message); }
+        };
+        let armed = false;
+        $('drive-restore').onclick = async () => {
+          const name = $('drive-list').value;
+          if (!name) return;
+          if (!armed) {
+            armed = true;
+            $('drive-restore').textContent = 'Pulsa otra vez para confirmar';
+            setTimeout(() => { armed = false; const r = ov.querySelector('#drive-restore'); if (r) r.textContent = 'Restaurar la copia elegida'; }, 4000);
+            return;
+          }
+          armed = false;
+          $('drive-restore').textContent = 'Restaurar la copia elegida';
+          try {
+            this.setStatus('syncing');
+            const res = await this.call({ action: 'getBackup', name });
+            this.applyData(res.data, this.meta.rev);
+            this.meta.dirty = true;
+            this.saveMeta();
+            await this.push(true);
+          } catch (e) { this.setStatus('error', e.message); }
+        };
+        $('drive-off').onclick = () => {
+          this.cfg = { url: '', key: '' };
+          this.meta = { rev: null, dirty: false };
+          try { localStorage.removeItem(this.CFG_KEY); localStorage.removeItem(this.META_KEY); } catch (_e) {}
+          this.setStatus('off');
+          ov.remove();
+        };
+        this.loadCopies();
+      },
+
+      async loadCopies() {
+        const sel = document.getElementById('drive-list');
+        if (!sel) return;
+        if (!this.configured()) { sel.innerHTML = '<option value="">Conecta primero</option>'; return; }
+        try {
+          const res = await this.call({ action: 'list' });
+          const files = res.files || [];
+          sel.innerHTML = files.length
+            ? files.map(n => '<option value="' + n + '">' + n.replace('copia_', '').replace('.json', '') + '</option>').join('')
+            : '<option value="">Sin copias todav\u00eda</option>';
+        } catch (e) {
+          sel.innerHTML = '<option value="">No se pudo cargar</option>';
+        }
+      }
     };
 
     const VersionModule = {
@@ -8929,17 +9127,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     document.addEventListener('DOMContentLoaded', () => {
       DriveSync.quiet = true;
       try { Storage.init(); } finally { DriveSync.quiet = false; }
+      DriveSync.start();
       SettingsModule.applyTheme();
       PWAModule.init();
-      // Primero se dibuja únicamente la vista visible; el resto se renderiza
-      // al entrar en cada apartado mediante la navegación habitual.
-      UI.refreshCurrent();
+      UI.refreshAll();
       NotificationsModule.init();
       NotesTasksModule.startLocationWatch(false);
       NFCModule.init();
-      // Drive y tareas de mantenimiento arrancan después del primer pintado.
-      setTimeout(() => DriveSync.start(), 1400);
-      setTimeout(() => VersionModule.check(), 1800);
+      VersionModule.check();
     });
 
     // Navegación táctil del calendario: izquierda = día siguiente; derecha = día anterior.
