@@ -2383,7 +2383,20 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         };
       },
 
+      saveSoon() {
+        if (!this.flushBound) { this.flushBound = true; window.addEventListener('pagehide', () => this.flushSave()); }
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => {
+          const run = () => this.flushSave();
+          window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : run();
+        }, 1500);
+        this.savePending = true;
+      },
+      flushSave() { if (this.savePending) this.save(); },
+
       save() {
+        this.savePending = false;
+        clearTimeout(this.saveTimer);
         this.syncAllInstallationsWithSchema();
         const serialized = JSON.stringify(this.snapshot());
         // Primero persistimos el dato principal. Después dejamos una copia local
@@ -3247,13 +3260,12 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (!ex || !ex.receiptPhotoId || !DriveSync.configured() || !navigator.onLine || ex.receiptDriveFileId) return;
         try {
           const blob=await this.getReceiptBlob(ex); if(!blob) return;
-          const data=await PhotoManager.blobBase64(blob);
           ex.receiptPhotoCreatedAt=ex.receiptPhotoCreatedAt||Date.now();
-          const res=await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType:blob.type||'image/jpeg', data, createdAt:ex.receiptPhotoCreatedAt });
+          const res=await DriveSync.call({ action:'uploadPhoto', entityType:'expenses', entityId:'Gastos', expenseId:ex.id, photoId:ex.receiptPhotoId, name:'gasto-'+ex.id+'.jpg', mimeType:blob.type||'image/jpeg', blob, createdAt:ex.receiptPhotoCreatedAt });
           ex.receiptDriveFileId=res.fileId; ex.receiptSyncStatus='synced';
           const linked=ex.jobId?State.jobs.find(j=>j.id===ex.jobId):null;
           if(linked) linked.expenses=(linked.expenses||[]).map(item=>item.id===ex.id?{...item,receiptDriveFileId:ex.receiptDriveFileId,receiptPhotoId:ex.receiptPhotoId,receiptPhotoCreatedAt:ex.receiptPhotoCreatedAt,receiptSyncStatus:'synced'}:item);
-          Storage.save();
+          Storage.saveSoon(); await new Promise(r=>setTimeout(r,30));
         } catch(err) { console.warn('Foto de gasto pendiente de subir a Drive',err); ex.receiptSyncStatus='pending'; }
       },
 
@@ -3262,7 +3274,9 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         for(const img of imgs){try{const exId=img.dataset.receiptId;const ex=State.expenses.find(x=>x.id===exId)||State.jobs.flatMap(j=>j.expenses||[]).find(x=>x.id===exId);if(!ex)continue;const blob=await this.getReceiptBlob(ex);if(blob&&!img.dataset.loaded){img.src=URL.createObjectURL(blob);img.dataset.loaded='1';}}catch(err){console.warn('No se pudo mostrar el ticket',err)}}
       },
 
-      async syncAllReceiptPhotos() {
+      syncAllReceiptPhotos() { if (!this.receiptRun) this.receiptRun = this.runReceiptSync().finally(() => { this.receiptRun = null; }); return this.receiptRun; },
+
+      async runReceiptSync() {
         if (!DriveSync.configured() || !navigator.onLine) return;
         for (const ex of State.expenses || []) await this.syncReceiptPhoto(ex);
         await this.processReceiptPhotoDeleteQueue();
@@ -5671,9 +5685,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           if (meta.driveFileId) continue;
           try {
             const local=await this.get(meta.id); if(!local?.blob) continue;
-            const data=await this.blobBase64(local.blob);
-            const res=await DriveSync.call({action:'uploadPhoto',entityType:type,entityId,photoId:meta.id,name:meta.name,mimeType:meta.mimeType||'image/jpeg',data});
-            meta.driveFileId=res.fileId; meta.syncStatus='synced'; Storage.save();
+            const res=await DriveSync.call({action:'uploadPhoto',entityType:type,entityId,photoId:meta.id,name:meta.name,mimeType:meta.mimeType||'image/jpeg',blob:local.blob});
+            meta.driveFileId=res.fileId; meta.syncStatus='synced'; Storage.saveSoon(); await new Promise(r=>setTimeout(r,30));
           } catch(e) { meta.syncStatus='pending'; console.warn('Foto pendiente de sincronizar',e); }
         }
         this.render(type,entityId);
@@ -5714,7 +5727,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         entity.photos=entity.photos.filter(x=>x.id!==photoId); try{const ix=JSON.parse(localStorage.getItem('mantenipro_visual_index_v1')||'{}');delete ix[photoId];localStorage.setItem('mantenipro_visual_index_v1',JSON.stringify(ix));}catch(e){} await this.remove(photoId); Storage.save(); this.render(type,entityId); await this.processDeleteQueue();
         Helpers.toast('Fotografía eliminada del registro. Si no hay conexión, Drive la borrará al reconectar.','success');
       },
-      async syncAll(){
+      syncAll(){ if(!this.running) this.running=this.runSyncAll().finally(()=>{this.running=null;}); return this.running; },
+      async runSyncAll(){
         if(!DriveSync.configured()||!navigator.onLine)return;
         await this.processDeleteQueue();
         for(const x of State.installations) await this.syncEntity('installations',x.id);
@@ -8898,7 +8912,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async call(payload){if(!this.configured())throw new Error('Conecta primero con Google Drive.');await this.ensureRootFolder();switch(payload.action){
         case 'get':{let f=await this.findChild(this.cfg.folderId,'datos.json');if(!f)return{ok:true,data:null,rev:0};this.dataFileId=f.id;const o=await this.readJsonFile(f.id);return{ok:true,data:o.data??null,rev:Number(o.rev)||0};}
         case 'put':{let f=await this.findChild(this.cfg.folderId,'datos.json');let old={rev:0};if(f){this.dataFileId=f.id;old=await this.readJsonFile(f.id);}const rev=Number(old.rev)||0;if(!payload.force&&Number(payload.baseRev||0)!==rev)return{ok:true,conflict:true,rev};const next=rev+1;if(f)await this.dailyCopy(f.id);this.dataFileId=await this.writeJsonFile(this.cfg.folderId,'datos.json',{rev:next,updatedAt:Date.now(),device:'drive-direct',data:payload.data},f?.id||null);return{ok:true,rev:next};}
-        case 'uploadPhoto':{const bytes=Uint8Array.from(atob(payload.data||''),c=>c.charCodeAt(0));const blob=new Blob([bytes],{type:payload.mimeType||'application/octet-stream'});const isDoc=payload.entityType==='technical-documents';const typeMap={jobs:'Tareas',installations:'Instalaciones',inventory:'Almacen',expenses:'Gastos'};const type=typeMap[payload.entityType];if(!isDoc&&!type)throw new Error('Tipo de archivo no válido para la estructura de Drive.');let targetFolder;if(isDoc)targetFolder=this.technicalDocsFolderId;else if(type==='Gastos')targetFolder=await this.ensureFolderPath(this.photosFolderId,['Gastos']);else targetFolder=await this.ensureFolderPath(this.photosFolderId,[type,String(payload.entityId||'sin_id').replace(/[^a-zA-Z0-9_-]/g,'_')]);const name=isDoc?String(payload.name||('doc-'+payload.photoId)).replace(/[\\/:*?"<>|]/g,'_'):String(payload.photoId||Date.now())+'.jpg';const existing=await this.findChild(targetFolder,name);if(existing)return{ok:true,fileId:existing.id};const boundary='mp_'+Math.random().toString(36).slice(2);const meta={name,mimeType:blob.type,parents:[targetFolder],description:JSON.stringify({entityType:isDoc?'DocumentacionTecnica':type,entityId:payload.entityId||'',expenseId:payload.expenseId||'',photoId:payload.photoId,originalName:payload.name||'',createdAt:payload.createdAt||Date.now()})};const pre='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+blob.type+'\r\n\r\n';const post='\r\n--'+boundary+'--';const body=new Blob([pre,blob,post]);const f=await this.apiJson('upload/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});return{ok:true,fileId:f.id};}
+        case 'uploadPhoto':{const blob=new Blob([payload.blob||Uint8Array.from(atob(payload.data||''),c=>c.charCodeAt(0))],{type:payload.mimeType||'application/octet-stream'});const isDoc=payload.entityType==='technical-documents';const typeMap={jobs:'Tareas',installations:'Instalaciones',inventory:'Almacen',expenses:'Gastos'};const type=typeMap[payload.entityType];if(!isDoc&&!type)throw new Error('Tipo de archivo no válido para la estructura de Drive.');let targetFolder;if(isDoc)targetFolder=this.technicalDocsFolderId;else if(type==='Gastos')targetFolder=await this.ensureFolderPath(this.photosFolderId,['Gastos']);else targetFolder=await this.ensureFolderPath(this.photosFolderId,[type,String(payload.entityId||'sin_id').replace(/[^a-zA-Z0-9_-]/g,'_')]);const name=isDoc?String(payload.name||('doc-'+payload.photoId)).replace(/[\\/:*?"<>|]/g,'_'):String(payload.photoId||Date.now())+'.jpg';const existing=await this.findChild(targetFolder,name);if(existing)return{ok:true,fileId:existing.id};const boundary='mp_'+Math.random().toString(36).slice(2);const meta={name,mimeType:blob.type,parents:[targetFolder],description:JSON.stringify({entityType:isDoc?'DocumentacionTecnica':type,entityId:payload.entityId||'',expenseId:payload.expenseId||'',photoId:payload.photoId,originalName:payload.name||'',createdAt:payload.createdAt||Date.now()})};const pre='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+blob.type+'\r\n\r\n';const post='\r\n--'+boundary+'--';const body=new Blob([pre,blob,post]);const f=await this.apiJson('upload/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});return{ok:true,fileId:f.id};}
         case 'getPhoto':{const r=await this.api('files/'+encodeURIComponent(payload.fileId)+'?alt=media');const b=new Uint8Array(await r.arrayBuffer());let bin='';for(let i=0;i<b.length;i+=0x8000)bin+=String.fromCharCode(...b.subarray(i,i+0x8000));return{ok:true,data:btoa(bin),mimeType:r.headers.get('content-type')||'application/octet-stream'};}
         case 'deletePhoto':await this.trash(payload.fileId);return{ok:true};
         case 'browseDrive':{const id=payload.folderId||'root';const all=await this.listChildren(id);const cur=id==='root'?{id:'',name:'Mi unidad'}:await this.apiJson('files/'+encodeURIComponent(id)+'?fields=id,name').catch(()=>({id,name:'Carpeta'}));return{ok:true,currentFolder:cur,folders:all.filter(f=>f.mimeType==='application/vnd.google-apps.folder'),files:all.filter(f=>f.mimeType!=='application/vnd.google-apps.folder').map(f=>({...f,url:f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view')}))};}
