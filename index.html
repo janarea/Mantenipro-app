@@ -2383,6 +2383,20 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         };
       },
 
+      // Huella de los datos reales: ignora el orden, los campos vacíos y el estado propio de cada dispositivo.
+      signature(data) {
+        const skip = ['analytics','receiptImage','syncStatus','receiptSyncStatus','notifiedKeys'];
+        const clean = v => {
+          if (v === null || v === undefined || v === '' || v === 'none') return undefined;
+          if (Array.isArray(v)) return v.length ? v.map(clean) : undefined;
+          if (typeof v !== 'object') return v;
+          const out = {};
+          Object.keys(v).sort().forEach(k => { if (skip.includes(k)) return; const c = clean(v[k]); if (c !== undefined) out[k] = c; });
+          return Object.keys(out).length ? out : undefined;
+        };
+        return JSON.stringify(clean(data)) || '';
+      },
+
       saveSoon() {
         if (!this.flushBound) { this.flushBound = true; window.addEventListener('pagehide', () => this.flushSave()); }
         clearTimeout(this.saveTimer);
@@ -2401,9 +2415,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const serialized = JSON.stringify(this.snapshot());
         // Primero persistimos el dato principal. Después dejamos una copia local
         // recuperable para proteger los cambios recientes ante una descarga de Drive.
+        if (this.lastSignature === undefined) {
+          try { this.lastSignature = this.signature(JSON.parse(localStorage.getItem(this.KEY))); } catch (_e) { this.lastSignature = ''; }
+        }
+        const signature = this.signature(JSON.parse(serialized));
+        const changed = signature !== this.lastSignature;
+        this.lastSignature = signature;
         localStorage.setItem(this.KEY, serialized);
         try { localStorage.setItem('mantenipro_local_recovery', serialized); } catch (backupError) { console.warn('No se pudo actualizar la copia local de recuperación', backupError); }
-        try { DriveSync.markDirty(); } catch (_e) {}
+        if (changed) { try { DriveSync.markDirty(); } catch (_e) {} }
         // Mantener sincronizadas las vistas visibles tras cualquier mutación persistida.
         // Se difiere al siguiente microciclo para que el estado ya esté completamente actualizado.
         try {
@@ -8924,7 +8944,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       }},
       markDirty(){if(this.quiet)return;this.seq++;this.meta.dirty=true;this.saveMeta();if(!this.configured())return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(false),2500);},
       async syncNow(){await this.pull(true);},
-      async pull(manual){if(!this.configured()||this.pushing||this.pulling)return;if(!navigator.onLine){this.setStatus('offline');return;}this.pulling=true;try{this.setStatus('syncing');const res=await this.call({action:'get'});if(res.data==null){if(this.hasLocalData())await this.push(true);else this.setStatus('ok');return;}const localRev=this.meta.rev;if(localRev===res.rev){if(this.meta.dirty)await this.push(false);else this.setStatus('ok');return;}if(localRev!=null&&res.rev<localRev){await this.push(true);return;}const conflict=this.hasLocalData()&&(localRev==null||this.meta.dirty);if(conflict){const useCloud=await this.ask();if(!useCloud){await this.push(true);return;}}else if(!manual&&this.isTyping()){this.setStatus('ok');return;}await this.applyData(res.data,res.rev);}catch(e){console.error('Drive pull:',e);this.setStatus(navigator.onLine?'error':'offline',e.message);}finally{this.pulling=false;}},
+      async pull(manual){if(!this.configured()||this.pushing||this.pulling)return;if(!navigator.onLine){this.setStatus('offline');return;}this.pulling=true;try{this.setStatus('syncing');const res=await this.call({action:'get'});if(res.data==null){if(this.hasLocalData())await this.push(true);else this.setStatus('ok');return;}await Storage.ready;if(Storage.signature(Storage.snapshot())===Storage.signature(res.data)){this.meta={rev:res.rev,dirty:false};this.saveMeta();this.setStatus('ok');return;}const localRev=this.meta.rev;if(localRev===res.rev){if(this.meta.dirty)await this.push(false);else this.setStatus('ok');return;}if(localRev!=null&&res.rev<localRev){await this.push(true);return;}const conflict=this.hasLocalData()&&(localRev==null||this.meta.dirty);if(conflict){const useCloud=await this.ask();if(!useCloud){await this.push(true);return;}}else if(!manual&&this.isTyping()){this.setStatus('ok');return;}await this.applyData(res.data,res.rev);}catch(e){console.error('Drive pull:',e);this.setStatus(navigator.onLine?'error':'offline',e.message);}finally{this.pulling=false;}},
       async push(force){if(!this.configured()||this.pushing)return;if(!navigator.onLine){this.setStatus('offline');return;}this.pushing=true;try{this.setStatus('syncing');const seqAt=this.seq;const res=await this.call({action:'put',baseRev:this.meta.rev||0,force:!!force,data:Storage.snapshot()});if(res.conflict){this.pushing=false;this.pulling=false;await this.pull(true);return;}this.meta={rev:res.rev,dirty:this.seq!==seqAt};this.saveMeta();this.setStatus('ok');setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},800);if(this.meta.dirty){clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(false),2500);}}catch(e){console.error('Drive push:',e);this.setStatus(navigator.onLine?'error':'offline',e.message);}finally{this.pushing=false;}},
       async applyData(data,rev){try{const old=localStorage.getItem(Storage.KEY);if(old){localStorage.setItem('mantenipro_pre_sync_backup',old);localStorage.setItem('mantenipro_local_recovery',old);}}catch(e){}this.meta={rev,dirty:false};this.saveMeta();this.quiet=true;try{Storage.init(JSON.stringify(data));await Storage.ready;}finally{this.quiet=false;}UI.refreshAll();this.setStatus('ok');Helpers.toast('Datos actualizados desde Google Drive','success');},
       ask(){return new Promise(resolve=>{const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:20px"><p style="font-weight:700;font-size:15px;margin:0 0 8px">Datos distintos en este dispositivo y en Google Drive</p><p style="font-size:13px;color:#475569;margin:0 0 16px">Elige cuáles conservar. Antes de usar Drive se conserva una copia local.</p><button id="ds-cloud" style="width:100%;padding:10px;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:600;margin-bottom:8px">Usar los datos de Drive</button><button id="ds-local" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1">Mantener los de este dispositivo</button></div>';document.body.appendChild(ov);ov.querySelector('#ds-cloud').onclick=()=>{ov.remove();resolve(true)};ov.querySelector('#ds-local').onclick=()=>{ov.remove();resolve(false)};});},
