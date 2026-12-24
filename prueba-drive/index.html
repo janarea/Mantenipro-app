@@ -9009,7 +9009,7 @@ const Sharing = {
       fieldConfig: State.globalInstallationFieldConfig || {}, sectionLabels: State.installationSectionLabels || {},
       notes: (State.notes || []).map(n => {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
-        return { id: n.id, title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: id ? unitOf(id) : '' };
+        return { id: n.id, title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: (id && unitOf(id)) || n.sharedUnit || '' };
       }),
       jobs: (State.jobs || []).filter(j => j.instId).map(j => ({
         id: j.id, unit: unitOf(j.instId), date: j.date, startTime: j.startTime, endTime: j.endTime,
@@ -9064,7 +9064,7 @@ const Sharing = {
       for (const f of d.files || []) {
         try { const o = await DriveSync.readJsonFile(f.id); if (o && o.version === 1 && String(o.ownerEmail || '').toLowerCase() !== this.me()) next.push(o); } catch (_e) {}
       }
-      this.remote = next; this.saveRemote(); this.autoImport();
+      this.remote = next; this.saveRemote(); this.autoImport(); this.relink();
       try { UI.refreshCurrent(); } catch (_e) {}
     } catch (e) { console.warn('No se pudo leer lo compartido', e); }
   },
@@ -9160,12 +9160,27 @@ const Sharing = {
     State.installations.push(copy); Storage.save(); UI.refreshAll();
     Helpers.toast(added.length ? 'Ficha importada. Campos nuevos: ' + added.join(', ') : 'Ficha importada a tus instalaciones.', 'success');
   },
+  // Vuelve a enlazar por número de unidad las notas importadas que quedaron sueltas.
+  relink() {
+    const remoteUnit = new Map(); this.remote.forEach(r => (r.notes || []).forEach(n => remoteUnit.set(n.id, n.unit)));
+    const ids = new Set((State.installations || []).map(i => 'installation:' + i.id));
+    let changed = false;
+    (State.notes || []).forEach(n => {
+      if (!n.importedFrom || ids.has(n.linkRef)) return;
+      const unit = n.sharedUnit || remoteUnit.get(n.importedId); if (!unit) return;
+      const inst = State.installations.find(i => this.norm(i.unit) === this.norm(unit)); if (!inst) return;
+      n.linkRef = 'installation:' + inst.id; n.sharedUnit = unit; changed = true;
+    });
+    if (changed) { Storage.save(); UI.refreshAll(); }
+  },
   importNote(noteId) {
     let found = null; this.remote.forEach(r => (r.notes || []).forEach(n => { if (n.id === noteId) found = { n, r }; }));
     if (!found) return;
-    const mine = (State.installations || []).find(i => this.norm(i.unit) === this.norm(found.n.unit));
+    let mine = (State.installations || []).find(i => this.norm(i.unit) === this.norm(found.n.unit));
+    if (!mine && found.n.unit) { this.importInstallation(found.n.unit, found.r.ownerEmail); mine = (State.installations || []).find(i => this.norm(i.unit) === this.norm(found.n.unit)); }
     State.notes.push({ id: Helpers.uid('note'), title: found.n.title, body: found.n.body, category: found.n.category,
-      linkRef: mine ? 'installation:' + mine.id : '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), importedFrom: found.r.ownerEmail, importedId: found.n.id });
+      linkRef: mine ? 'installation:' + mine.id : '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), importedFrom: found.r.ownerEmail, importedId: found.n.id, sharedUnit: found.n.unit || '' });
+    this.relink();
     Storage.save(); UI.refreshAll(); Helpers.toast('Nota importada a tus notas.', 'success');
   },
 
