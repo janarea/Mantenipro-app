@@ -21,7 +21,8 @@
   <link id="appAppleIcon" rel="apple-touch-icon" sizes="192x192">
   <link id="dynamic-apple-icon" rel="apple-touch-icon" sizes="192x192">
   <title>ManteniPro 2.7.0 | Gestión Técnica, Calendario, Almacén, Instalaciones y Gastos</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17">
+</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1440,6 +1441,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       <div class="settings-scroll space-y-2 pr-1">
         <button type="button" onclick="SettingsModule.close();Backup.openModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Copias de seguridad y restauración</strong><span class="text-xs text-slate-500">Exportar, importar y recuperar datos</span></button>
         <button type="button" onclick="SettingsModule.close();DriveSync.openDialog()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Google Drive</strong><span class="text-xs text-slate-500">Conexión y sincronización</span></button>
+        <button type="button" onclick="SettingsModule.close();Sharing.openSettings()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Compartir mis datos</strong><span class="text-xs text-slate-500">Elegir con quién compartes fichas, notas e historial</span></button>
         <button type="button" onclick="SettingsModule.close();NotificationsModule.togglePanel()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Notificaciones y recordatorios</strong><span class="text-xs text-slate-500">Abrir el centro de avisos y permisos Push</span></button>
         <button type="button" onclick="SettingsModule.requestGeolocation()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Permiso de geolocalización</strong><span class="text-xs text-slate-500">Comprobar y solicitar acceso a la ubicación</span></button>
         <button type="button" onclick="SettingsModule.close();InstallationsModule.openGlobalFieldModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Campos técnicos de instalaciones</strong><span class="text-xs text-slate-500">Crear, editar, ordenar y configurar campos y secciones</span></button>
@@ -2423,7 +2425,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         this.lastSignature = signature;
         localStorage.setItem(this.KEY, serialized);
         try { localStorage.setItem('mantenipro_local_recovery', serialized); } catch (backupError) { console.warn('No se pudo actualizar la copia local de recuperación', backupError); }
-        if (changed) { try { DriveSync.markDirty(); } catch (_e) {} }
+        if (changed) { try { DriveSync.markDirty(); } catch (_e) {} try { Sharing.schedulePublish(); } catch (_e) {} }
         // Mantener sincronizadas las vistas visibles tras cualquier mutación persistida.
         // Se difiere al siguiente microciclo para que el estado ya esté completamente actualizado.
         try {
@@ -6639,7 +6641,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         this.renderGlobalFieldsBadges();
 
         const query = Helpers.normalizeStr(document.getElementById('inst-search-input')?.value || '');
-        let list = [...State.installations];
+        let list = [...State.installations, ...Sharing.remoteInstallations()];
 
         if (query) {
           list = list.filter(inst => {
@@ -6658,6 +6660,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         }
 
         grid.innerHTML = list.map(inst => {
+          if (inst._shared) {
+            const hist = Sharing.jobsFor(inst.unit).length;
+            return `<div class="card p-5 flex flex-col justify-between gap-4 border-violet-200 bg-violet-50/30"><div><div class="flex items-start justify-between gap-2"><div><h3 class="font-bold text-slate-900 text-base">${Sharing.esc(inst.unit)}</h3><p class="text-xs text-slate-500 mt-0.5">📍 ${Sharing.esc(inst.address)}</p></div><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 shrink-0">De ${Sharing.esc(inst._owner)}</span></div></div><div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs"><button type="button" onclick="InstallationsModule.openSharedDetail('${Sharing.esc(String(inst.unit).replace(/'/g,"\\'"))}','${Sharing.esc(inst._ownerEmail)}')" class="font-semibold text-violet-700 hover:underline">Ver ficha (${hist})</button><button type="button" onclick="Sharing.importInstallation('${Sharing.esc(String(inst.unit).replace(/'/g,"\\'"))}','${Sharing.esc(inst._ownerEmail)}')" class="px-2.5 py-1 rounded-lg font-semibold bg-violet-600 text-white">Importar</button></div></div>`;
+          }
           const jobs = State.jobs.filter(j => j.instId === inst.id);
           const pendingCount = jobs.filter(j => !Helpers.isJobCompleted(j)).length;
 
@@ -7080,10 +7086,15 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const historyHTML = jobs.length ? jobs.slice(0,10).map(renderHistoryItem).join('') : `<p class="text-xs text-slate-400 py-3">Sin intervenciones registradas en esta instalación.</p>`;
         const previousHistoryHTML = jobs.length > 10 ? jobs.slice(10).map(renderHistoryItem).join('') : '';
 
+        const sharedSame = Sharing.sameUnit(inst.unit);
+        const sharedBanner = sharedSame.length ? `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 space-y-2"><div class="font-bold">También en la ficha de ${sharedSame.map(x => Sharing.esc(x._owner)).join(', ')}</div>${sharedSame.map(x => `<button type="button" onclick="InstallationsModule.closeDetailModal();InstallationsModule.openSharedDetail('${Sharing.esc(String(x.unit).replace(/'/g,"\\'"))}','${Sharing.esc(x._ownerEmail)}')" class="px-2.5 py-1 rounded-lg bg-white border border-violet-200 font-semibold">Ver ficha de ${Sharing.esc(x._owner)}</button>`).join(' ')}</div>` : '';
+        const sharedNotesHTML = Sharing.notesFor(inst.unit).map(n => `<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50"><span class="block text-xs font-bold text-violet-900">${Sharing.esc(n.title || 'Sin título')} <span class="font-medium text-violet-700">· de ${Sharing.esc(n._owner)}</span></span><span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(n.body || '').slice(0, 400))}</span><button type="button" onclick="Sharing.importNote('${Sharing.esc(n.id)}')" class="mt-2 text-[11px] font-semibold text-violet-700 underline">Importar a mis notas</button></div>`).join('');
+        const sharedJobsHTML = Sharing.jobsFor(inst.unit).map(j => `<div class="rounded-xl border border-violet-200 bg-violet-50/40 p-3 text-xs"><div class="flex justify-between gap-2"><span class="font-bold text-slate-900">${Sharing.esc(j.title || 'Intervención')}</span><span class="text-slate-500">${Sharing.esc(Helpers.formatDateShort(j.date))}</span></div><div class="text-[11px] text-violet-700">${Sharing.esc(j.status || '')} · de ${Sharing.esc(j._owner)}</div>${(j.description || j.notes) ? `<p class="text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(j.description || j.notes).slice(0, 400))}</p>` : ''}</div>`).join('');
         const coordinatesHTML = Number.isFinite(Number(inst.latitude)) && Number.isFinite(Number(inst.longitude)) && inst.latitude !== null && inst.longitude !== null
           ? `<div class="text-xs font-semibold text-slate-800">${inst.latitude}, ${inst.longitude}</div><a class="text-xs text-blue-700 underline" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(inst.latitude+','+inst.longitude)}">Abrir ubicación en el mapa</a>`
           : `<p class="text-xs text-slate-400">No hay coordenadas GPS guardadas.</p>`;
         document.getElementById('detail-inst-body').innerHTML = `
+          ${sharedBanner}
           <section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Datos administrativos y generales</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
               <span class="text-[11px] text-slate-400 block">Unidad</span>
@@ -7105,7 +7116,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
           <section class="space-y-2">
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notas asociadas</h4>
-            <div class="space-y-2">${notesHTML}</div>
+            <div class="space-y-2">${notesHTML}${sharedNotesHTML}</div>
           </section>
           <div class="space-y-2">
             <div class="flex items-center justify-between">
@@ -7114,13 +7125,25 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
                 + Nueva tarea aquí
               </button>
             </div>
-            <div class="space-y-2 max-h-60 overflow-y-auto">${historyHTML}</div>
+            <div class="space-y-2 max-h-60 overflow-y-auto">${historyHTML}${sharedJobsHTML}</div>
             ${previousHistoryHTML ? `<details class="rounded-xl border border-slate-200 p-3"><summary class="cursor-pointer text-xs font-semibold text-blue-700">Consultar intervenciones anteriores (${jobs.length-10})</summary><div class="space-y-2 max-h-72 overflow-y-auto mt-3">${previousHistoryHTML}</div></details>` : ''}
           </div>
         `;
 
         document.getElementById('inst-detail-modal').classList.remove('hidden');
         PhotoManager.render('installations', inst.id, 'detail-inst-photos', false);
+      },
+
+      openSharedDetail(unit, ownerEmail) {
+        const inst = Sharing.sameUnit(unit).find(x => x._ownerEmail === ownerEmail) || Sharing.sameUnit(unit)[0];
+        if (!inst) return;
+        const e = v => Sharing.esc(v);
+        document.getElementById('detail-inst-unit').textContent = `${inst.unit} · ${inst.address}`;
+        const fields = Object.entries(inst.values || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">${e(k)}</span><span class="text-xs font-semibold text-slate-800">${e(v)}</span></div>`).join('');
+        const notes = Sharing.notesFor(inst.unit).map(n => `<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50"><span class="block text-xs font-bold text-violet-900">${e(n.title || 'Sin título')} <span class="font-medium text-violet-700">· de ${e(n._owner)}</span></span><span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-line">${e(String(n.body || '').slice(0, 600))}</span></div>`).join('') || '<p class="text-xs text-slate-400">Sin notas.</p>';
+        const jobs = Sharing.jobsFor(inst.unit).map(j => `<div class="rounded-xl border border-slate-200 p-3 text-xs"><div class="flex justify-between gap-2"><span class="font-bold">${e(j.title || 'Intervención')}</span><span class="text-slate-500">${e(Helpers.formatDateShort(j.date))}</span></div><div class="text-[11px] text-slate-500">${e(j.status || '')} · ${e(j._owner)}</div>${(j.description || j.notes) ? `<p class="text-slate-600 mt-1 whitespace-pre-line">${e(String(j.description || j.notes).slice(0, 600))}</p>` : ''}</div>`).join('') || '<p class="text-xs text-slate-400">Sin intervenciones.</p>';
+        document.getElementById('detail-inst-body').innerHTML = `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 flex items-center justify-between gap-2"><span class="font-bold">Ficha de ${e(inst._owner)} · solo lectura</span><button type="button" onclick="InstallationsModule.closeDetailModal();Sharing.importInstallation('${e(String(inst.unit).replace(/'/g,"\\'"))}','${e(inst._ownerEmail)}')" class="px-2.5 py-1 rounded-lg bg-violet-600 text-white font-semibold">Importar</button></div><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Datos</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Unidad</span><span class="text-xs font-semibold">${e(inst.unit)}</span></div><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Dirección</span><span class="text-xs font-semibold">${e(inst.address)}</span></div>${fields}</div></section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notas</h4>${notes}</section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Historial</h4>${jobs}</section>`;
+        document.getElementById('inst-detail-modal').classList.remove('hidden');
       },
 
       closeDetailModal() {
@@ -7210,14 +7233,14 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       render() {
         const q = (document.getElementById('nt-search')?.value || '').toLocaleLowerCase('es');
         const sort = document.getElementById('nt-sort')?.value || 'newest';
-        const all = (State.notes || []).filter(n => Helpers.matchesAllTokens(q, n.title, n.body, n.category));
+        const all = [...(State.notes || []), ...Sharing.allSharedNotes()].filter(n => Helpers.matchesAllTokens(q, n.title, n.body, n.category));
         all.sort((a,b) => sort === 'title'
           ? String(a.title||'').localeCompare(String(b.title||''), 'es')
           : sort === 'oldest'
             ? String(a.createdAt||'').localeCompare(String(b.createdAt||''))
             : String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));
         const list = document.getElementById('nt-list');
-        if (list) list.innerHTML = all.length ? all.map(x => { const linkedInst = String(x.linkRef||'').startsWith('installation:') ? State.installations.find(i => i.id === String(x.linkRef).slice('installation:'.length)) : null; return `<article onclick="NotesTasksModule.openDetail('${this.esc(x.id)}','note')" class="card p-3.5 space-y-2 cursor-pointer hover:border-blue-300 transition-colors"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap gap-1 mb-1"><span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">Nota</span>${x.pinned?'<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Fijada</span>':''}</div><h3 class="font-bold text-sm break-words">${this.esc(x.title)}</h3>${linkedInst?`<p class="text-[11px] text-blue-700 mt-0.5">Instalación: ${this.esc(linkedInst.unit || linkedInst.address || 'Sin identificar')}</p>`:''}</div><button onclick="event.stopPropagation();NotesTasksModule.edit('${this.esc(x.id)}','note')" class="text-xs text-blue-700 font-semibold">Editar</button></div><p class="text-xs text-slate-600 whitespace-pre-wrap break-words">${this.esc(x.body||'')}</p>${x.attachments?.length?`<div class="flex flex-wrap gap-2 mt-2">${x.attachments.map(a=>/^data:image\//i.test(a.data||'')?`<button type="button" onclick="event.stopPropagation();NotesTasksModule.openAttachmentImage('${a.data}','${this.esc(a.name)}')" class="block"><img src="${a.data}" alt="Imagen adjunta" title="Abrir imagen" class="w-16 h-16 object-cover rounded-lg border border-slate-200"></button>`:`<a onclick="event.stopPropagation()" class="block text-xs text-blue-700 underline truncate" href="${a.data}" download="${this.esc(a.name)}">📎 ${this.esc(a.name)}</a>`).join('')}</div>`:''}<div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400"><span>${this.esc(x.category||'')} ${x.updatedAt?'· '+this.esc(new Date(x.updatedAt).toLocaleDateString('es-ES')):''}</span></div><div class="flex flex-wrap justify-end gap-2"><button onclick="event.stopPropagation();NotesTasksModule.pin('${this.esc(x.id)}')" class="px-2 py-1 rounded-lg border text-[11px]">${x.pinned?'Desfijar':'Fijar'}</button><button onclick="event.stopPropagation();NotesTasksModule.remove('${this.esc(x.id)}','note')" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-700 text-[11px]">Eliminar</button></div></article>`}).join('') : '<div class="card p-6 text-center text-sm text-slate-400 md:col-span-2">No hay notas que coincidan con la búsqueda.</div>';
+        if (list) list.innerHTML = all.length ? all.map(x => { if (x._shared) return `<article class="card p-3.5 space-y-2 border-violet-200 bg-violet-50/30"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap gap-1 mb-1"><span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">De ${this.esc(x._owner)}</span></div><h3 class="font-bold text-sm break-words">${this.esc(x.title)}</h3>${x.unit?`<p class="text-[11px] text-blue-700 mt-0.5">Unidad: ${this.esc(x.unit)}</p>`:''}</div><button onclick="Sharing.importNote('${this.esc(x.id)}')" class="text-xs text-violet-700 font-semibold">Importar</button></div><p class="text-xs text-slate-600 whitespace-pre-wrap break-words">${this.esc(x.body||'')}</p></article>`; const linkedInst = String(x.linkRef||'').startsWith('installation:') ? State.installations.find(i => i.id === String(x.linkRef).slice('installation:'.length)) : null; return `<article onclick="NotesTasksModule.openDetail('${this.esc(x.id)}','note')" class="card p-3.5 space-y-2 cursor-pointer hover:border-blue-300 transition-colors"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap gap-1 mb-1"><span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">Nota</span>${x.pinned?'<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Fijada</span>':''}</div><h3 class="font-bold text-sm break-words">${this.esc(x.title)}</h3>${linkedInst?`<p class="text-[11px] text-blue-700 mt-0.5">Instalación: ${this.esc(linkedInst.unit || linkedInst.address || 'Sin identificar')}</p>`:''}</div><button onclick="event.stopPropagation();NotesTasksModule.edit('${this.esc(x.id)}','note')" class="text-xs text-blue-700 font-semibold">Editar</button></div><p class="text-xs text-slate-600 whitespace-pre-wrap break-words">${this.esc(x.body||'')}</p>${x.attachments?.length?`<div class="flex flex-wrap gap-2 mt-2">${x.attachments.map(a=>/^data:image\//i.test(a.data||'')?`<button type="button" onclick="event.stopPropagation();NotesTasksModule.openAttachmentImage('${a.data}','${this.esc(a.name)}')" class="block"><img src="${a.data}" alt="Imagen adjunta" title="Abrir imagen" class="w-16 h-16 object-cover rounded-lg border border-slate-200"></button>`:`<a onclick="event.stopPropagation()" class="block text-xs text-blue-700 underline truncate" href="${a.data}" download="${this.esc(a.name)}">📎 ${this.esc(a.name)}</a>`).join('')}</div>`:''}<div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400"><span>${this.esc(x.category||'')} ${x.updatedAt?'· '+this.esc(new Date(x.updatedAt).toLocaleDateString('es-ES')):''}</span></div><div class="flex flex-wrap justify-end gap-2"><button onclick="event.stopPropagation();NotesTasksModule.pin('${this.esc(x.id)}')" class="px-2 py-1 rounded-lg border text-[11px]">${x.pinned?'Desfijar':'Fijar'}</button><button onclick="event.stopPropagation();NotesTasksModule.remove('${this.esc(x.id)}','note')" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-700 text-[11px]">Eliminar</button></div></article>`}).join('') : '<div class="card p-6 text-center text-sm text-slate-400 md:col-span-2">No hay notas que coincidan con la búsqueda.</div>';
         const pinned = (State.notes||[]).filter(n=>n.pinned).slice(0,5);
         const pin = document.getElementById('nt-pinned-list');
         if(pin) pin.innerHTML = pinned.length ? pinned.map(n=>`<button onclick="NotesTasksModule.openDetail('${this.esc(n.id)}','note')" class="block w-full text-left p-2 rounded-lg bg-amber-50/60 text-xs font-medium">${this.esc(n.title)}</button>`).join('') : '<p class="text-xs text-slate-400">No hay notas fijadas.</p>';
@@ -8917,7 +8940,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       refreshToken(interactive=false){if(this.tokenPromise)return this.tokenPromise;this.initTokenClient();this.tokenPromise=new Promise((resolve,reject)=>{this._tokenResolve=resolve;this._tokenReject=reject;});const promise=this.tokenPromise;try{this.tokenClient.requestAccessToken(interactive?{prompt:'select_account'}:{prompt:'',login_hint:this.accountEmail||undefined});}catch(e){this.tokenPromise=null;this._tokenReject=null;throw e;}return promise;},
       scheduleRefresh(){clearTimeout(this.refreshTimer);if(!this.tokenExpiresAt)return;const delay=Math.max(30000,this.tokenExpiresAt-Date.now()-5*60*1000);this.refreshTimer=setTimeout(()=>{if(document.visibilityState!=='hidden'&&navigator.onLine)this.refreshToken(false).catch(e=>{this.authExpired=true;this.setStatus('error','No se pudo renovar automáticamente la sesión de Google. '+(e.message||''));});},delay);},
       async ensureFreshToken(){if(this.token&&this.tokenExpiresAt>Date.now()+90000)return true;await this.refreshToken(false);return true;},
-      async afterAuthorization(interactive){await this.loadAccountInfo();await this.ensureRootFolder();this.setStatus('ok','Cuenta autorizada · '+this.cfg.folderName);await this.pull(!!interactive);setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},1200);this.loadCopies();},
+      async afterAuthorization(interactive){await this.loadAccountInfo();await this.ensureRootFolder();this.setStatus('ok','Cuenta autorizada · '+this.cfg.folderName);try{Sharing.afterConnect();}catch(e){}await this.pull(!!interactive);setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},1200);this.loadCopies();},
       async connect(){try{await this.refreshToken(true);await this.afterAuthorization(true);}catch(e){this.setStatus('error',e.message||'No se pudo conectar con Google');}},
       async api(path,options={},retry=true){if(!this.token){if(this.authEverGranted&&retry){await this.refreshToken(false);}else throw new Error('Conecta primero con tu cuenta Google.');}let r;const isUpload=String(path).startsWith('upload/');const url=isUpload?'https://www.googleapis.com/upload/drive/v3/'+String(path).slice(7):'https://www.googleapis.com/drive/v3/'+path;try{r=await fetch(url,{...options,headers:{Authorization:'Bearer '+this.token,...(options.headers||{})}});}catch(e){throw new Error('No se pudo completar la petición a Google Drive ('+(options.method||'GET')+' '+(isUpload?'/upload/drive/v3/'+String(path).slice(7):'/drive/v3/'+path)+'). Comprueba la conexión y vuelve a intentarlo. Detalle: '+(e?.message||'Failed to fetch'));}if(!r.ok){let d={};try{d=await r.json()}catch(e){}if(r.status===401&&retry&&this.authEverGranted){this.authExpired=true;this.renderAccountLine();try{await this.refreshToken(false);return this.api(path,options,false);}catch(refreshError){this.authExpired=true;this.setStatus('error','Google rechazó la sesión y no se pudo renovar automáticamente. '+(refreshError.message||''));throw refreshError;}}if(r.status===401){this.authExpired=true;this.setStatus('error','Sesión de Google caducada. Se intentó renovar automáticamente, pero Google no lo permitió.');}throw new Error(d.error?.message||('Google Drive '+r.status));}return r;},
       async apiJson(path,options={}){const r=await this.api(path,options);return r.json();},
@@ -8955,6 +8978,194 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async loadCopies(){const sel=document.getElementById('drive-list');if(!sel)return;if(!this.configured()){sel.innerHTML='<option value="">Conecta primero</option>';return;}try{const r=await this.call({action:'list'});sel.innerHTML=r.files.length?r.files.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'">'+n.replace('copia_','').replace('.json','')+'</option>').join(''):'<option value="">Sin copias todavía</option>';}catch(e){sel.innerHTML='<option value="">No se pudo cargar</option>';}}
     };
 
+// ============================================================================
+// Compartir con otras personas (solo lectura) mediante una carpeta de Drive.
+// - Cada persona publica sus fichas, notas e historial en ManteniPro/Compartido/compartido.json
+// - La carpeta se comparte con permiso de lector sin enviar correos.
+// - Las demás personas leen ese archivo y lo ven mezclado con lo suyo.
+// ============================================================================
+const Sharing = {
+  KEY: 'mantenipro_sharing_v1',
+  cfg: { emails: [], folderId: '', fileId: '', ownerEmail: '' },
+  remote: [],            // [{ownerEmail, ownerName, updatedAt, installations, notes, jobs}]
+  timer: null, poll: null, busy: false, lastHash: '',
+
+  load() { try { const c = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (c) this.cfg = { ...this.cfg, ...c }; } catch (_e) {}
+           try { this.remote = JSON.parse(localStorage.getItem(this.KEY + '_remote') || '[]'); } catch (_e) { this.remote = []; } },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.cfg)); } catch (_e) {} },
+  saveRemote() { try { localStorage.setItem(this.KEY + '_remote', JSON.stringify(this.remote)); } catch (_e) {} },
+  ready() { return !!(DriveSync.configured() && navigator.onLine); },
+  norm(unit) { return String(unit ?? '').trim().toLocaleLowerCase('es'); },
+  esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+  me() { return String(DriveSync.accountEmail || '').toLowerCase(); },
+
+  // ---- Lo que publico: solo lectura para los demás --------------------------------
+  payload() {
+    const instById = new Map((State.installations || []).map(i => [i.id, i]));
+    const unitOf = id => { const i = instById.get(id); return i ? i.unit : ''; };
+    return {
+      version: 1, ownerEmail: this.me(), ownerName: DriveSync.accountName || this.me(), updatedAt: Date.now(),
+      installations: (State.installations || []).map(i => ({ ...i, photos: undefined })),
+      notes: (State.notes || []).map(n => {
+        const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
+        return { id: n.id, title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: id ? unitOf(id) : '' };
+      }),
+      jobs: (State.jobs || []).filter(j => j.instId).map(j => ({
+        id: j.id, unit: unitOf(j.instId), date: j.date, startTime: j.startTime, endTime: j.endTime,
+        status: j.status, title: j.title, notes: j.notes, description: j.description
+      }))
+    };
+  },
+
+  // ---- Carpeta y archivo propios ---------------------------------------------------
+  async ensureFolder() {
+    if (this.cfg.folderId) { try { const f = await DriveSync.apiJson('files/' + encodeURIComponent(this.cfg.folderId) + '?fields=id,trashed'); if (!f.trashed) return this.cfg.folderId; } catch (_e) {} }
+    await DriveSync.ensureRootFolder();
+    const f = await DriveSync.makeFolder(DriveSync.cfg.folderId, 'Compartido');
+    this.cfg.folderId = f.id; this.save(); return f.id;
+  },
+  async grant(email) {
+    const folder = await this.ensureFolder();
+    const p = new URLSearchParams({ sendNotificationEmail: 'false', supportsAllDrives: 'true' });
+    await DriveSync.apiJson('files/' + encodeURIComponent(folder) + '/permissions?' + p, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'reader', emailAddress: email })
+    });
+  },
+  async revoke(email) {
+    const folder = await this.ensureFolder();
+    const d = await DriveSync.apiJson('files/' + encodeURIComponent(folder) + '/permissions?fields=permissions(id,emailAddress,role)');
+    for (const p of d.permissions || []) if (String(p.emailAddress || '').toLowerCase() === email && p.role !== 'owner') await DriveSync.api('files/' + encodeURIComponent(folder) + '/permissions/' + encodeURIComponent(p.id), { method: 'DELETE' });
+  },
+  async publish(force = false) {
+    if (!this.ready() || this.busy || !this.cfg.emails.length) return;
+    const data = this.payload(); const hash = JSON.stringify({ ...data, updatedAt: 0 });
+    if (!force && hash === this.lastHash) return;
+    this.busy = true;
+    try {
+      const folder = await this.ensureFolder();
+      let id = this.cfg.fileId;
+      if (!id) { const f = await DriveSync.findChild(folder, 'compartido.json'); id = f?.id || ''; }
+      this.cfg.fileId = await DriveSync.writeJsonFile(folder, 'compartido.json', data, id || null);
+      this.save(); this.lastHash = hash;
+    } catch (e) { console.warn('No se pudo publicar lo compartido', e); }
+    finally { this.busy = false; }
+  },
+  schedulePublish() { clearTimeout(this.timer); this.timer = setTimeout(() => this.publish(false), 6000); },
+
+  // ---- Lo que leo de los demás -----------------------------------------------------
+  async pull() {
+    if (!this.ready()) return;
+    try {
+      const q = "name='compartido.json' and trashed=false and not 'me' in owners";
+      const p = new URLSearchParams({ q, pageSize: '50', fields: 'files(id,name,owners(emailAddress,displayName))', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+      const d = await DriveSync.apiJson('files?' + p);
+      const next = [];
+      for (const f of d.files || []) {
+        try { const o = await DriveSync.readJsonFile(f.id); if (o && o.version === 1 && String(o.ownerEmail || '').toLowerCase() !== this.me()) next.push(o); } catch (_e) {}
+      }
+      this.remote = next; this.saveRemote();
+      try { UI.refreshCurrent(); } catch (_e) {}
+    } catch (e) { console.warn('No se pudo leer lo compartido', e); }
+  },
+  start() {
+    this.load();
+    clearInterval(this.poll);
+    this.poll = setInterval(() => { if (document.visibilityState === 'visible') this.pull(); }, 90000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.pull(); });
+  },
+  afterConnect() { this.pull(); this.publish(true); },
+
+  // ---- Consultas para las pantallas ------------------------------------------------
+  remoteInstallations() {
+    const mine = new Set((State.installations || []).map(i => this.norm(i.unit)));
+    const seen = new Set(); const out = [];
+    this.remote.forEach(r => (r.installations || []).forEach(i => {
+      const k = this.norm(i.unit); if (!k || mine.has(k) || seen.has(k)) return; seen.add(k);
+      out.push({ ...i, _shared: true, _owner: r.ownerName || r.ownerEmail, _ownerEmail: r.ownerEmail });
+    }));
+    return out;
+  },
+  sameUnit(unit) {
+    const k = this.norm(unit); if (!k) return [];
+    return this.remote.map(r => ({ r, i: (r.installations || []).find(x => this.norm(x.unit) === k) })).filter(x => x.i)
+      .map(x => ({ ...x.i, _shared: true, _owner: x.r.ownerName || x.r.ownerEmail, _ownerEmail: x.r.ownerEmail }));
+  },
+  notesFor(unit) {
+    const k = this.norm(unit); if (!k) return [];
+    const out = []; const done = this.importedNoteIds();
+    this.remote.forEach(r => (r.notes || []).forEach(n => { if (this.norm(n.unit) === k && !done.has(n.id)) out.push({ ...n, _owner: r.ownerName || r.ownerEmail }); }));
+    return out.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+  },
+  jobsFor(unit) {
+    const k = this.norm(unit); if (!k) return [];
+    const out = [];
+    this.remote.forEach(r => (r.jobs || []).forEach(j => { if (this.norm(j.unit) === k) out.push({ ...j, _owner: r.ownerName || r.ownerEmail }); }));
+    return out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  },
+  importedNoteIds() { return new Set((State.notes || []).map(n => n.importedId).filter(Boolean)); },
+  allSharedNotes() {
+    const out = []; const done = this.importedNoteIds();
+    this.remote.forEach(r => (r.notes || []).forEach(n => done.has(n.id) || out.push({ ...n, _shared: true, _owner: r.ownerName || r.ownerEmail })));
+    return out;
+  },
+
+  // ---- Importar ficha o nota a mis datos (editable) ---------------------------------
+  importInstallation(unit, ownerEmail) {
+    const k = this.norm(unit);
+    if ((State.installations || []).some(i => this.norm(i.unit) === k)) { Helpers.toast('Ya tienes una ficha con esa unidad.', 'warning'); return; }
+    const src = this.remote.filter(r => !ownerEmail || r.ownerEmail === ownerEmail).map(r => (r.installations || []).find(i => this.norm(i.unit) === k)).find(Boolean);
+    if (!src) return;
+    const copy = JSON.parse(JSON.stringify(src)); delete copy._shared; delete copy._owner; delete copy._ownerEmail;
+    copy.id = Helpers.uid('inst'); copy.importedFrom = ownerEmail || ''; copy.photos = [];
+    State.installations.push(copy); Storage.save(); UI.refreshAll();
+    Helpers.toast('Ficha importada a tus instalaciones.', 'success');
+  },
+  importNote(noteId) {
+    let found = null; this.remote.forEach(r => (r.notes || []).forEach(n => { if (n.id === noteId) found = { n, r }; }));
+    if (!found) return;
+    const mine = (State.installations || []).find(i => this.norm(i.unit) === this.norm(found.n.unit));
+    State.notes.push({ id: Helpers.uid('note'), title: found.n.title, body: found.n.body, category: found.n.category,
+      linkRef: mine ? 'installation:' + mine.id : '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), importedFrom: found.r.ownerEmail, importedId: found.n.id });
+    Storage.save(); UI.refreshAll(); Helpers.toast('Nota importada a tus notas.', 'success');
+  },
+
+  // ---- Ajustes ---------------------------------------------------------------------
+  openSettings() {
+    if (document.getElementById('share-dlg')) return;
+    const ov = document.createElement('div'); ov.id = 'share-dlg';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100070;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+    const render = () => {
+      const rows = this.cfg.emails.map(e => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;font-size:13px"><span style="word-break:break-all">${this.esc(e)}</span><button data-rm="${this.esc(e)}" style="color:#be123c;font-weight:600;font-size:12px">Quitar</button></div>`).join('') || '<p style="font-size:12px;color:#64748b;margin:0 0 8px">Todavía no compartes con nadie.</p>';
+      ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:20px;max-height:92vh;overflow:auto">
+        <p style="font-weight:700;font-size:16px;margin:0 0 4px">Compartir mis datos</p>
+        <p style="font-size:12px;color:#64748b;margin:0 0 12px">Estas personas verán, solo para leer, tus fichas de instalación, tus notas y el historial de tus tareas. Deben usar la cuenta de Google de ese correo.</p>
+        ${rows}
+        <div style="display:flex;gap:6px;margin:10px 0"><input id="share-email" type="email" placeholder="correo@gmail.com" style="flex:1;min-width:0;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px"><button id="share-add" style="padding:9px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:600;font-size:13px">Añadir</button></div>
+        <p id="share-msg" style="font-size:12px;color:#475569;margin:0 0 10px;min-height:16px"></p>
+        <button id="share-now" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1;font-weight:600;font-size:13px;margin-bottom:8px">Actualizar ahora</button>
+        <button id="share-close" style="width:100%;padding:10px;border-radius:12px;background:#f1f5f9;font-weight:600;font-size:13px">Cerrar</button></div>`;
+      const msg = t => { const m = ov.querySelector('#share-msg'); if (m) m.textContent = t; };
+      ov.querySelector('#share-close').onclick = () => ov.remove();
+      ov.querySelector('#share-now').onclick = async () => { msg('Actualizando…'); await this.publish(true); await this.pull(); msg('Hecho. Personas con datos recibidos: ' + this.remote.length); };
+      ov.querySelector('#share-add').onclick = async () => {
+        const email = ov.querySelector('#share-email').value.trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg('Escribe un correo válido.'); return; }
+        if (email === this.me()) { msg('Ese es tu propio correo.'); return; }
+        if (this.cfg.emails.includes(email)) { msg('Ya está en la lista.'); return; }
+        if (!this.ready()) { msg('Conecta primero con Google Drive.'); return; }
+        try { msg('Concediendo acceso…'); await this.grant(email); this.cfg.emails.push(email); this.save(); await this.publish(true); render(); ov.querySelector('#share-msg').textContent = 'Acceso concedido a ' + email; }
+        catch (e) { msg('No se pudo: ' + (e.message || e)); }
+      };
+      ov.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+        const email = b.dataset.rm;
+        try { await this.revoke(email); this.cfg.emails = this.cfg.emails.filter(x => x !== email); this.save(); render(); }
+        catch (e) { msg('No se pudo quitar: ' + (e.message || e)); }
+      });
+    };
+    render(); document.body.appendChild(ov);
+  }
+};
+
     const VersionModule = {
       current: '2.7.0',
       async check() {
@@ -8988,7 +9199,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       NotesTasksModule.startLocationWatch(false);
       NFCModule.init();
       // Drive y tareas de mantenimiento arrancan después del primer pintado.
-      setTimeout(() => DriveSync.start(), 1400);
+      Sharing.start(); setTimeout(() => DriveSync.start(), 1400);
       setTimeout(() => VersionModule.check(), 1800);
     });
 
