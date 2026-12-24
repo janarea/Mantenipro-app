@@ -3340,7 +3340,10 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         return document.getElementById('expenses-month-picker')?.value || State.selectedExpenseMonth || Helpers.currentMonthStr();
       },
 
-      updateDashboardSummary(summary, monthVal) {
+      updateDashboardSummary() {
+        // El panel muestra siempre el mes en curso, sea cual sea el mes elegido en Gastos.
+        const monthVal = Helpers.currentMonthStr();
+        const summary = this.getMonthlySummary(monthVal);
         // Mantiene sincronizada la tarjeta del panel aunque los gastos se
         // actualicen desde la propia pantalla de Gastos o desde una tarea.
         const total = document.getElementById('kpi-monthly-expenses');
@@ -3932,7 +3935,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
         // El panel principal debe usar el mismo mes seleccionado y la misma
         // fuente de datos que la pantalla Gastos, no recalcularlo por separado.
-        const monthPrefix = ExpensesModule.getSelectedMonth();
+        const monthPrefix = Helpers.currentMonthStr();
         const today = Helpers.relDate(0);
 
         const completedMonth = State.jobs.filter(j => Helpers.isJobCompleted(j) && j.date.startsWith(monthPrefix));
@@ -3954,7 +3957,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (pausedBadge) pausedBadge.textContent = pausedJobs.length ? `(${pausedJobs.length})` : '';
         document.getElementById('kpi-urgent-sub').textContent = highPriorityPending.length > 0 ? `(${highPriorityPending.length} alta)` : '';
         document.getElementById('kpi-installations').textContent = State.installations.length;
-        document.getElementById('kpi-lowstock').textContent = lowStock.length;
+        const lowStockKpi = document.getElementById('kpi-lowstock'); if (lowStockKpi) lowStockKpi.textContent = lowStock.length;
         document.getElementById('kpi-monthly-expenses').textContent = Helpers.formatCurrency(expSummary.total);
         document.getElementById('kpi-monthly-expenses-sub').textContent = `${expSummary.items.length} registros en ${Helpers.formatMonthLabel(monthPrefix)}`;
 
