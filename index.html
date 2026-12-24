@@ -9234,5 +9234,33 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
     </div>
   </div>
 </div>
+<script>
+// Botón Atrás de Android: cierra la ventana abierta, vuelve al panel o pide confirmar la salida.
+(function(){
+  let armed=false, lastExit=0;
+  const arm=()=>{ if(!armed){ history.pushState({mp:1},''); armed=true; } };
+  ['pointerup','keydown'].forEach(e=>document.addEventListener(e,arm,true));
+  const topModal=()=>[...document.querySelectorAll('.modal-backdrop,[role="dialog"]')]
+    .filter(m=>m.getClientRects().length && getComputedStyle(m).visibility!=='hidden')
+    .map((m,i)=>({m,i,z:Number(getComputedStyle(m).zIndex)||0}))
+    .sort((a,b)=>b.z-a.z||b.i-a.i)[0]?.m;
+  window.addEventListener('popstate',()=>{
+    if(!armed)return; armed=false;
+    const modal=topModal();
+    if(modal){
+      const btn=[...modal.querySelectorAll('button')].find(b=>b.textContent.trim()==='✕'||/close/i.test(b.getAttribute('onclick')||'')||/cerrar/i.test(b.getAttribute('aria-label')||''));
+      if(btn)btn.click(); else modal.classList.add('hidden');
+      arm(); return;
+    }
+    const view=document.querySelector('.view-panel:not(.hidden)');
+    if(view && view.id!=='view-dashboard'){ UI.navigate('dashboard'); arm(); return; }
+    if(Date.now()-lastExit>2500){
+      lastExit=Date.now(); Helpers.toast('Pulsa atrás otra vez para salir','info');
+      setTimeout(arm,2500); return;
+    }
+    history.back();
+  });
+})();
+</script>
 </body>
 </html>
