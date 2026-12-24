@@ -9235,30 +9235,41 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
   </div>
 </div>
 <script>
-// Botón Atrás de Android: cierra la ventana abierta, vuelve al panel o pide confirmar la salida.
+// Botón Atrás de Android: cierra la ventana abierta o vuelve a la pantalla anterior.
 (function(){
-  let armed=false, lastExit=0;
-  const arm=()=>{ if(!armed){ history.pushState({mp:1},''); armed=true; } };
-  ['pointerup','keydown'].forEach(e=>document.addEventListener(e,arm,true));
+  const LEVELS=6;
+  let leaving=false;
+  const depth=()=>history.state?.mp||0;
+  // Las posiciones de historial solo se crean al tocar la pantalla (Chrome ignora las demás).
+  const fill=()=>{ for(let d=depth()+1; d<=LEVELS; d++) history.pushState({mp:d},''); };
+  ['pointerup','keyup'].forEach(e=>document.addEventListener(e,fill,true));
+  const viewName=()=>document.querySelector('.view-panel:not(.hidden)')?.id.replace('view-','')||'dashboard';
+  let current=viewName(); const previous=[];
+  const observer=new MutationObserver(()=>{
+    const now=viewName(); if(now===current)return;
+    if(now==='dashboard') previous.length=0; else previous.push(current);
+    current=now;
+  });
+  document.querySelectorAll('.view-panel').forEach(v=>observer.observe(v,{attributes:true,attributeFilter:['class']}));
   const topModal=()=>[...document.querySelectorAll('.modal-backdrop,[role="dialog"]')]
     .filter(m=>m.getClientRects().length && getComputedStyle(m).visibility!=='hidden')
     .map((m,i)=>({m,i,z:Number(getComputedStyle(m).zIndex)||0}))
     .sort((a,b)=>b.z-a.z||b.i-a.i)[0]?.m;
   window.addEventListener('popstate',()=>{
-    if(!armed)return; armed=false;
+    if(leaving){ leaving=false; return; }
     const modal=topModal();
     if(modal){
       const btn=[...modal.querySelectorAll('button')].find(b=>b.textContent.trim()==='✕'||/close/i.test(b.getAttribute('onclick')||'')||/cerrar/i.test(b.getAttribute('aria-label')||''));
       if(btn)btn.click(); else modal.classList.add('hidden');
-      arm(); return;
+      return;
     }
-    const view=document.querySelector('.view-panel:not(.hidden)');
-    if(view && view.id!=='view-dashboard'){ UI.navigate('dashboard'); arm(); return; }
-    if(Date.now()-lastExit>2500){
-      lastExit=Date.now(); Helpers.toast('Pulsa atrás otra vez para salir','info');
-      setTimeout(arm,2500); return;
+    if(current!=='dashboard'){
+      const target=previous.pop()||'dashboard';
+      current=target; UI.navigate(target); return;
     }
-    history.back();
+    // En el panel: deja el historial al principio, así el siguiente Atrás sale de la app.
+    Helpers.toast('Pulsa atrás otra vez para salir','info');
+    if(depth()){ leaving=true; history.go(-depth()); }
   });
 })();
 </script>
