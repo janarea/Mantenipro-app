@@ -6662,7 +6662,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         grid.innerHTML = list.map(inst => {
           if (inst._shared) {
             const hist = Sharing.jobsFor(inst.unit).length;
-            return `<div class="card p-5 flex flex-col justify-between gap-4 border-violet-200 bg-violet-50/30"><div><div class="flex items-start justify-between gap-2"><div><h3 class="font-bold text-slate-900 text-base">${Sharing.esc(inst.unit)}</h3><p class="text-xs text-slate-500 mt-0.5">📍 ${Sharing.esc(inst.address)}</p></div><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 shrink-0">De ${Sharing.esc(inst._owner)}</span></div></div><div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs"><button type="button" onclick="InstallationsModule.openSharedDetail('${Sharing.esc(String(inst.unit).replace(/'/g,"\\'"))}','${Sharing.esc(inst._ownerEmail)}')" class="font-semibold text-violet-700 hover:underline">Ver ficha (${hist})</button><button type="button" onclick="Sharing.importInstallation('${Sharing.esc(String(inst.unit).replace(/'/g,"\\'"))}','${Sharing.esc(inst._ownerEmail)}')" class="px-2.5 py-1 rounded-lg font-semibold bg-violet-600 text-white">Importar</button></div></div>`;
+            return `<div class="card p-5 flex flex-col justify-between gap-4 border-violet-200 bg-violet-50/30"><div><div class="flex items-start justify-between gap-2"><div><h3 class="font-bold text-slate-900 text-base">${Sharing.esc(inst.unit)}</h3><p class="text-xs text-slate-500 mt-0.5">📍 ${Sharing.esc(inst.address)}</p></div><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 shrink-0">De ${Sharing.esc(inst._owner)}</span></div></div><div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs"><button type="button" onclick="InstallationsModule.openSharedDetail('${Sharing.esc(String(inst.unit).replace(/'/g,"\\'"))}','${Sharing.esc(inst._ownerEmail)}')" class="font-semibold text-violet-700 hover:underline">Ver ficha (${hist})</button></div></div>`;
           }
           const jobs = State.jobs.filter(j => j.instId === inst.id);
           const pendingCount = jobs.filter(j => !Helpers.isJobCompleted(j)).length;
@@ -7142,7 +7142,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const fields = Object.entries(inst.values || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">${e(k)}</span><span class="text-xs font-semibold text-slate-800">${e(v)}</span></div>`).join('');
         const notes = Sharing.notesFor(inst.unit).map(n => `<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50"><span class="block text-xs font-bold text-violet-900">${e(n.title || 'Sin título')} <span class="font-medium text-violet-700">· de ${e(n._owner)}</span></span><span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-line">${e(String(n.body || '').slice(0, 600))}</span></div>`).join('') || '<p class="text-xs text-slate-400">Sin notas.</p>';
         const jobs = Sharing.jobsFor(inst.unit).map(j => `<div class="rounded-xl border border-slate-200 p-3 text-xs"><div class="flex justify-between gap-2"><span class="font-bold">${e(j.title || 'Intervención')}</span><span class="text-slate-500">${e(Helpers.formatDateShort(j.date))}</span></div><div class="text-[11px] text-slate-500">${e(j.status || '')} · ${e(j._owner)}</div>${(j.description || j.notes) ? `<p class="text-slate-600 mt-1 whitespace-pre-line">${e(String(j.description || j.notes).slice(0, 600))}</p>` : ''}</div>`).join('') || '<p class="text-xs text-slate-400">Sin intervenciones.</p>';
-        document.getElementById('detail-inst-body').innerHTML = `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 flex items-center justify-between gap-2"><span class="font-bold">Ficha de ${e(inst._owner)} · solo lectura</span><button type="button" onclick="InstallationsModule.closeDetailModal();Sharing.importInstallation('${e(String(inst.unit).replace(/'/g,"\\'"))}','${e(inst._ownerEmail)}')" class="px-2.5 py-1 rounded-lg bg-violet-600 text-white font-semibold">Importar</button></div><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Datos</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Unidad</span><span class="text-xs font-semibold">${e(inst.unit)}</span></div><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Dirección</span><span class="text-xs font-semibold">${e(inst.address)}</span></div>${fields}</div></section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notas</h4>${notes}</section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Historial</h4>${jobs}</section>`;
+        document.getElementById('detail-inst-body').innerHTML = `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 flex items-center justify-between gap-2"><span class="font-bold">Ficha de ${e(inst._owner)} · solo lectura</span></div><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Datos</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Unidad</span><span class="text-xs font-semibold">${e(inst.unit)}</span></div><div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><span class="text-[11px] text-slate-400 block">Dirección</span><span class="text-xs font-semibold">${e(inst.address)}</span></div>${fields}</div></section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Notas</h4>${notes}</section><section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Historial</h4>${jobs}</section>`;
         document.getElementById('inst-detail-modal').classList.remove('hidden');
       },
 
@@ -9006,6 +9006,7 @@ const Sharing = {
     return {
       version: 1, ownerEmail: this.me(), ownerName: DriveSync.accountName || this.me(), updatedAt: Date.now(),
       installations: (State.installations || []).map(i => ({ ...i, photos: undefined })),
+      fieldConfig: State.globalInstallationFieldConfig || {}, sectionLabels: State.installationSectionLabels || {},
       notes: (State.notes || []).map(n => {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
         return { id: n.id, title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: id ? unitOf(id) : '' };
@@ -9063,7 +9064,7 @@ const Sharing = {
       for (const f of d.files || []) {
         try { const o = await DriveSync.readJsonFile(f.id); if (o && o.version === 1 && String(o.ownerEmail || '').toLowerCase() !== this.me()) next.push(o); } catch (_e) {}
       }
-      this.remote = next; this.saveRemote();
+      this.remote = next; this.saveRemote(); this.autoImport();
       try { UI.refreshCurrent(); } catch (_e) {}
     } catch (e) { console.warn('No se pudo leer lo compartido', e); }
   },
@@ -9080,7 +9081,7 @@ const Sharing = {
     const mine = new Set((State.installations || []).map(i => this.norm(i.unit)));
     const seen = new Set(); const out = [];
     this.remote.forEach(r => (r.installations || []).forEach(i => {
-      const k = this.norm(i.unit); if (!k || mine.has(k) || seen.has(k)) return; seen.add(k);
+      const k = this.norm(i.unit); if (!k || mine.has(k) || seen.has(k) || (this.cfg.imported || []).includes(k)) return; seen.add(k);
       out.push({ ...i, _shared: true, _owner: r.ownerName || r.ownerEmail, _ownerEmail: r.ownerEmail });
     }));
     return out;
@@ -9110,6 +9111,44 @@ const Sharing = {
   },
 
   // ---- Importar ficha o nota a mis datos (editable) ---------------------------------
+  // Crea los campos que la ficha trae con dato y yo no tengo (sin distinguir mayúsculas).
+  adoptFields(copy, owner) {
+    const added = []; const values = {};
+    Object.entries(copy.values || {}).forEach(([name, value]) => {
+      let mine = State.globalInstallationFields.find(f => this.norm(f) === this.norm(name));
+      if (!mine) {
+        if (value === '' || value == null) return;
+        const conf = owner?.fieldConfig?.[name] || { type: 'text', section: 'otros', options: [], unit: '' };
+        State.globalInstallationFields.push(name);
+        State.globalInstallationFieldConfig[name] = JSON.parse(JSON.stringify(conf));
+        const sec = conf.section;
+        if (sec && !State.installationSectionLabels?.[sec] && owner?.sectionLabels?.[sec]) {
+          State.installationSectionLabels = { ...State.installationSectionLabels, [sec]: owner.sectionLabels[sec] };
+          if (Array.isArray(State.installationSectionOrder) && !State.installationSectionOrder.includes(sec)) State.installationSectionOrder.push(sec);
+        }
+        mine = name; added.push(name);
+      }
+      values[mine] = value;
+    });
+    copy.values = values; return added;
+  },
+  // Importa solas las unidades que no tengo. Si luego borro una, no vuelve a entrar.
+  autoImport() {
+    if (DriveSync.meta.rev == null) { clearTimeout(this.retry); this.retry = setTimeout(() => this.autoImport(), 8000); return; }
+    const done = new Set(this.cfg.imported || []);
+    const have = new Set((State.installations || []).map(i => this.norm(i.unit)));
+    let count = 0;
+    this.remote.forEach(r => (r.installations || []).forEach(src => {
+      const k = this.norm(src.unit); if (!k || have.has(k) || done.has(k)) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = Helpers.uid('inst'); copy.importedFrom = r.ownerEmail; copy.photos = [];
+      this.adoptFields(copy, r);
+      State.installations.push(copy); have.add(k); done.add(k); count++;
+    }));
+    if (!count) return;
+    this.cfg.imported = [...done]; this.save(); Storage.save(); UI.refreshAll();
+    Helpers.toast(count === 1 ? 'Se ha añadido 1 instalación compartida.' : 'Se han añadido ' + count + ' instalaciones compartidas.', 'success');
+  },
   importInstallation(unit, ownerEmail) {
     const k = this.norm(unit);
     if ((State.installations || []).some(i => this.norm(i.unit) === k)) { Helpers.toast('Ya tienes una ficha con esa unidad.', 'warning'); return; }
@@ -9117,8 +9156,9 @@ const Sharing = {
     if (!src) return;
     const copy = JSON.parse(JSON.stringify(src)); delete copy._shared; delete copy._owner; delete copy._ownerEmail;
     copy.id = Helpers.uid('inst'); copy.importedFrom = ownerEmail || ''; copy.photos = [];
+    const added = this.adoptFields(copy, this.remote.find(r => r.ownerEmail === ownerEmail));
     State.installations.push(copy); Storage.save(); UI.refreshAll();
-    Helpers.toast('Ficha importada a tus instalaciones.', 'success');
+    Helpers.toast(added.length ? 'Ficha importada. Campos nuevos: ' + added.join(', ') : 'Ficha importada a tus instalaciones.', 'success');
   },
   importNote(noteId) {
     let found = null; this.remote.forEach(r => (r.notes || []).forEach(n => { if (n.id === noteId) found = { n, r }; }));
