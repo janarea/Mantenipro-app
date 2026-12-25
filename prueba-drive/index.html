@@ -9009,7 +9009,7 @@ const Sharing = {
       fieldConfig: State.globalInstallationFieldConfig || {}, sectionLabels: State.installationSectionLabels || {},
       notes: (State.notes || []).filter(n => !(n.private ?? !!n.importedFrom)).map(n => {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
-        return { id: n.id, originId: n.importedId || n.id, title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: (id && unitOf(id)) || n.sharedUnit || '' };
+        return { id: n.id, originId: n.importedId || n.id, originOwner: n.importedFrom || this.me(), title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: (id && unitOf(id)) || n.sharedUnit || '' };
       }),
       jobs: []
     };
@@ -9115,6 +9115,7 @@ const Sharing = {
     const done = new Set(this.cfg.notes || []);
     this.remote.forEach(r => (r.notes || []).forEach(src => {
       const origin = src.originId || src.id;
+      if (this.me() && String(src.originOwner || '').toLowerCase() === this.me()) return;
       const mine = State.notes.find(n => (n.importedId || n.id) === origin);
       if (mine) {
         // Si no he tocado mi copia, recoge los cambios del autor.
