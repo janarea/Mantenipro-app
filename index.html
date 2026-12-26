@@ -7092,7 +7092,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const historyHTML = jobs.length ? jobs.slice(0,10).map(renderHistoryItem).join('') : `<p class="text-xs text-slate-400 py-3">Sin intervenciones registradas en esta instalación.</p>`;
         const previousHistoryHTML = jobs.length > 10 ? jobs.slice(10).map(renderHistoryItem).join('') : '';
 
-        try { Sharing.snoozed = false; Sharing.combine(); } catch (e) { console.warn('No se pudo combinar la ficha', e); }
+        try { const later = Sharing.snoozed; Sharing.snoozed = true; Sharing.combine(); Sharing.snoozed = later; } catch (e) { console.warn('No se pudo combinar la ficha', e); }
         const sharedBanner = Sharing.statusHTML(inst);
         const sharedNotesHTML = Sharing.notesFor(inst.unit).map(n => `<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50"><span class="block text-xs font-bold text-violet-900">${Sharing.esc(n.title || 'Sin título')} <span class="font-medium text-violet-700">· de ${Sharing.esc(n._owner)}</span></span><span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(n.body || '').slice(0, 400))}</span></div>`).join('');
         const sharedJobsHTML = Sharing.jobsFor(inst.unit).map(j => `<div class="rounded-xl border border-violet-200 bg-violet-50/40 p-3 text-xs"><div class="flex justify-between gap-2"><span class="font-bold text-slate-900">${Sharing.esc(j.title || 'Intervención')}</span><span class="text-slate-500">${Sharing.esc(Helpers.formatDateShort(j.date))}</span></div><div class="text-[11px] text-violet-700">${Sharing.esc(j.status || '')} · de ${Sharing.esc(j._owner)}</div>${(j.description || j.notes) ? `<p class="text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(j.description || j.notes).slice(0, 400))}</p>` : ''}</div>`).join('');
@@ -9376,13 +9376,26 @@ const Sharing = {
   },
   statusHTML(inst) {
     const others = this.sameUnit(inst.unit); if (!others.length) return '';
-    const mine = this.fieldsOf(inst); const rows = [];
+    const mine = this.fieldsOf(inst); const rows = []; this.pending = [];
     others.forEach(o => this.fieldsOf(o).forEach((f, key) => {
       const m = mine.get(key)?.value ?? '';
-      if (f.value !== '' && !this.same(key, m, f.value)) rows.push(`<div><strong>${this.esc(f.label)}</strong>: tú «${this.esc(m || 'vacío')}», ${this.esc(o._owner)} «${this.esc(f.value)}»</div>`);
+      if (f.value === '' || this.same(key, m, f.value)) return;
+      const n = this.pending.push({ instId: inst.id, key, label: f.label, mine: m, theirs: f.value, by: o._owner }) - 1;
+      const sent = (inst.sync?.[key]?.[1] || 0) > (o.sync?.[key]?.[1] || 0);
+      const btn = 'padding:6px 10px;border-radius:8px;font-weight:600;border:1px solid #c4b5fd;';
+      rows.push(`<div class="border-t border-violet-200 pt-2"><div class="font-bold">${this.esc(f.label)}</div>${sent ? `<div>Has elegido «${this.esc(m || 'vacío')}». ${this.esc(o._owner)} aún tiene «${this.esc(f.value)}» hasta que sincronice.</div>` : ''}<div class="flex flex-wrap gap-2 mt-1"><button type="button" onclick="Sharing.choose(${n},false)" style="${btn}background:#fff">Mío: ${this.esc(m || 'vacío')}</button><button type="button" onclick="Sharing.choose(${n},true)" style="${btn}background:#6d28d9;color:#fff">De ${this.esc(o._owner)}: ${this.esc(f.value)}</button></div></div>`);
     }));
     const who = this.esc(others.map(o => o._owner).join(', '));
-    return `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 space-y-1"><div class="font-bold">Ficha común con ${who}</div>${rows.length ? rows.join('') + '<div class="text-violet-700">Tus valores son más recientes o están pendientes de elegir.</div>' : '<div>Datos al día.</div>'}</div>`;
+    return `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 space-y-2"><div class="font-bold">Ficha común con ${who}</div>${rows.length ? '<div>Toca el valor correcto:</div>' + rows.join('') : '<div>Datos al día.</div>'}</div>`;
+  },
+  choose(n, useTheirs) {
+    const c = this.pending?.[n]; if (!c) return;
+    const inst = State.installations.find(x => x.id === c.instId); if (!inst) return;
+    const value = useTheirs ? c.theirs : c.mine;
+    if (useTheirs) this.note(inst, c.label, c.mine, value, this.me());
+    this.setField(inst, c.key, c.label, value, Date.now(), this.me());
+    document.getElementById('share-conflicts')?.remove();
+    this.snoozed = true; Storage.save(); UI.refreshAll(); InstallationsModule.openDetail(inst.id); this.publish(false);
   },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
