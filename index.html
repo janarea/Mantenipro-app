@@ -7092,8 +7092,8 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const historyHTML = jobs.length ? jobs.slice(0,10).map(renderHistoryItem).join('') : `<p class="text-xs text-slate-400 py-3">Sin intervenciones registradas en esta instalación.</p>`;
         const previousHistoryHTML = jobs.length > 10 ? jobs.slice(10).map(renderHistoryItem).join('') : '';
 
-        const sharedSame = Sharing.sameUnit(inst.unit);
-        const sharedBanner = sharedSame.length ? `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 space-y-2"><div class="font-bold">También en la ficha de ${sharedSame.map(x => Sharing.esc(x._owner)).join(', ')}</div>${sharedSame.map(x => `<button type="button" onclick="InstallationsModule.closeDetailModal();InstallationsModule.openSharedDetail('${Sharing.esc(String(x.unit).replace(/'/g,"\\'"))}','${Sharing.esc(x._ownerEmail)}')" class="px-2.5 py-1 rounded-lg bg-white border border-violet-200 font-semibold">Ver ficha de ${Sharing.esc(x._owner)}</button>`).join(' ')}</div>` : '';
+        try { Sharing.snoozed = false; Sharing.combine(); } catch (e) { console.warn('No se pudo combinar la ficha', e); }
+        const sharedBanner = Sharing.statusHTML(inst);
         const sharedNotesHTML = Sharing.notesFor(inst.unit).map(n => `<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50"><span class="block text-xs font-bold text-violet-900">${Sharing.esc(n.title || 'Sin título')} <span class="font-medium text-violet-700">· de ${Sharing.esc(n._owner)}</span></span><span class="block text-[11px] text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(n.body || '').slice(0, 400))}</span></div>`).join('');
         const sharedJobsHTML = Sharing.jobsFor(inst.unit).map(j => `<div class="rounded-xl border border-violet-200 bg-violet-50/40 p-3 text-xs"><div class="flex justify-between gap-2"><span class="font-bold text-slate-900">${Sharing.esc(j.title || 'Intervención')}</span><span class="text-slate-500">${Sharing.esc(Helpers.formatDateShort(j.date))}</span></div><div class="text-[11px] text-violet-700">${Sharing.esc(j.status || '')} · de ${Sharing.esc(j._owner)}</div>${(j.description || j.notes) ? `<p class="text-slate-600 mt-1 whitespace-pre-line">${Sharing.esc(String(j.description || j.notes).slice(0, 400))}</p>` : ''}</div>`).join('');
         const coordinatesHTML = Number.isFinite(Number(inst.latitude)) && Number.isFinite(Number(inst.longitude)) && inst.latitude !== null && inst.longitude !== null
@@ -9373,6 +9373,16 @@ const Sharing = {
     const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + '. ';
     if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
     return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
+  },
+  statusHTML(inst) {
+    const others = this.sameUnit(inst.unit); if (!others.length) return '';
+    const mine = this.fieldsOf(inst); const rows = [];
+    others.forEach(o => this.fieldsOf(o).forEach((f, key) => {
+      const m = mine.get(key)?.value ?? '';
+      if (f.value !== '' && !this.same(key, m, f.value)) rows.push(`<div><strong>${this.esc(f.label)}</strong>: tú «${this.esc(m || 'vacío')}», ${this.esc(o._owner)} «${this.esc(f.value)}»</div>`);
+    }));
+    const who = this.esc(others.map(o => o._owner).join(', '));
+    return `<div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-900 space-y-1"><div class="font-bold">Ficha común con ${who}</div>${rows.length ? rows.join('') + '<div class="text-violet-700">Tus valores son más recientes o están pendientes de elegir.</div>' : '<div>Datos al día.</div>'}</div>`;
   },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
