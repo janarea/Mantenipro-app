@@ -1441,7 +1441,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       <div class="settings-scroll space-y-2 pr-1">
         <button type="button" onclick="SettingsModule.close();Backup.openModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Copias de seguridad y restauración</strong><span class="text-xs text-slate-500">Exportar, importar y recuperar datos</span></button>
         <button type="button" onclick="SettingsModule.close();DriveSync.openDialog()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Google Drive</strong><span class="text-xs text-slate-500">Conexión y sincronización</span></button>
-        <button type="button" onclick="SettingsModule.close();Sharing.openSettings()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Compartir mis datos</strong><span class="text-xs text-slate-500">Elegir con quién compartes fichas y notas</span></button>
+        <button type="button" onclick="SettingsModule.close();Sharing.openSettings()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Compartir mis datos</strong><span class="text-xs text-slate-500">Elegir con quién compartes fichas, notas y documentos</span></button>
         <button type="button" onclick="SettingsModule.close();NotificationsModule.togglePanel()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Notificaciones y recordatorios</strong><span class="text-xs text-slate-500">Abrir el centro de avisos y permisos Push</span></button>
         <button type="button" onclick="SettingsModule.requestGeolocation()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Permiso de geolocalización</strong><span class="text-xs text-slate-500">Comprobar y solicitar acceso a la ubicación</span></button>
         <button type="button" onclick="SettingsModule.close();InstallationsModule.openGlobalFieldModal()" class="w-full text-left p-3 rounded-xl border hover:bg-slate-50"><strong class="block text-sm">Campos técnicos de instalaciones</strong><span class="text-xs text-slate-500">Crear, editar, ordenar y configurar campos y secciones</span></button>
@@ -6477,7 +6477,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       driveEnter(id,name){id=decodeURIComponent(id);name=decodeURIComponent(name);this.driveFolderStack.push({id,name});this.loadDriveFolder(id);},
       driveBack(){if(!this.driveFolderStack.length)return;this.driveFolderStack.pop();const prev=this.driveFolderStack[this.driveFolderStack.length-1];this.loadDriveFolder(prev?prev.id:'');},
       async chooseDriveFile(fileId){try{fileId=decodeURIComponent(fileId);const res=await this.callDrive({action:'getDriveFileInfo',fileId});const f=res.file;if(!f)throw new Error('No se encontraron los datos del archivo');this.selectedDriveFile=f;document.getElementById('td-drive-selected').textContent='Seleccionado de Drive: '+f.name;document.getElementById('td-title').value=document.getElementById('td-title').value.trim()||f.name.replace(/\.[^.]+$/,'');document.getElementById('td-file').value='';this.closeDriveBrowser();Helpers.toast('Documento de Drive seleccionado. Completa el campo y los valores y guarda la asociación.','success');}catch(e){Helpers.toast('No se pudo seleccionar el archivo: '+(e.message||e),'warning');}},
-      renderList(){const box=document.getElementById('technical-doc-list');if(!box)return;const docs=State.technicalDocuments||[];const count=document.getElementById('technical-doc-count');if(count)count.textContent=docs.length+' documento'+(docs.length===1?'':'s');box.innerHTML=docs.length?docs.map(d=>`<article class="flex flex-col sm:flex-row sm:items-center gap-2 border rounded-lg bg-white p-3 text-xs"><div class="min-w-0 flex-1"><strong class="block text-sm text-slate-800 break-words">${this.esc(d.title)}</strong><p class="text-slate-600 mt-1">${this.esc(d.field)}: ${(d.values||[]).map(v=>this.esc(v)).join(' · ')}</p><p class="text-slate-400 mt-1 break-all">${this.esc(d.fileName)}${d.driveFolderPath?' · '+this.esc(d.driveFolderPath):''}</p></div><div class="flex shrink-0 flex-wrap gap-2"><button type="button" onclick="TechnicalDocsModule.editAssociation('${this.esc(d.id)}')" class="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-blue-800 font-semibold">Editar</button><button type="button" onclick="TechnicalDocsModule.remove('${this.esc(d.id)}')" class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-red-700 font-semibold">Quitar</button></div></article>`).join(''):'<p class="text-xs text-slate-400 p-2">Todavía no hay documentos añadidos.</p>';},
+      renderList(){const box=document.getElementById('technical-doc-list');if(!box)return;const docs=State.technicalDocuments||[];const count=document.getElementById('technical-doc-count');if(count)count.textContent=docs.length+' documento'+(docs.length===1?'':'s');box.innerHTML=docs.length?docs.map(d=>`<article class="flex flex-col sm:flex-row sm:items-center gap-2 border rounded-lg bg-white p-3 text-xs"><div class="min-w-0 flex-1"><strong class="block text-sm text-slate-800 break-words">${this.esc(d.title)}</strong><p class="text-slate-600 mt-1">${this.esc(d.field)}: ${(d.values||[]).map(v=>this.esc(v)).join(' · ')}</p><p class="text-slate-400 mt-1 break-all">${this.esc(d.fileName)}${d.driveFolderPath?' · '+this.esc(d.driveFolderPath):''}</p></div><div class="flex shrink-0 flex-wrap items-center gap-2">${d.sharedFrom?`<span class="text-violet-700 font-semibold">De ${this.esc(d.sharedOwner)}</span>`:`<label class="flex items-center gap-1.5 font-semibold"><input type="checkbox" ${d.shared!==false?'checked':''} onchange="Sharing.setDocShared('${this.esc(d.id)}',this.checked)"> Compartir</label>`}<button type="button" ${d.sharedFrom?'hidden':''} onclick="TechnicalDocsModule.editAssociation('${this.esc(d.id)}')" class="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-blue-800 font-semibold">Editar</button><button type="button" onclick="TechnicalDocsModule.remove('${this.esc(d.id)}')" class="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-red-700 font-semibold">Quitar</button></div></article>`).join(''):'<p class="text-xs text-slate-400 p-2">Todavía no hay documentos añadidos.</p>';},
       async save(e){e.preventDefault();const file=document.getElementById('td-file').files?.[0];const remote=this.selectedDriveFile;const editing=this.editingDocId? (State.technicalDocuments||[]).find(d=>d.id===this.editingDocId):null;if(!editing&&!file&&!remote){Helpers.toast('Selecciona un documento de Google Drive o un archivo del dispositivo.','warning');return;}if(file&&file.size>15*1024*1024){Helpers.toast('El archivo supera el límite de 15 MB.','warning');return;}const values=document.getElementById('td-values').value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);if(!values.length){Helpers.toast('Indica al menos un valor válido.','warning');return;}const field=document.getElementById('td-field').value;if(!field){Helpers.toast('Primero crea algún campo técnico en Ajustes.','warning');return;}try{const title=document.getElementById('td-title').value.trim();if(editing){editing.title=title||editing.title||editing.fileName;editing.field=field;editing.values=values;Storage.save();this.cancelEdit();this.renderList();Helpers.toast('Asociación actualizada. El archivo original permanece en Drive.','success');return;}const id=Helpers.uid('tdoc');if(file)await PhotoManager.put({id:'technical-doc:'+id,blob:file,mimeType:file.type||'application/octet-stream'});const source=remote||null;State.technicalDocuments=State.technicalDocuments||[];State.technicalDocuments.push({id,driveFileId:source?source.id:null,driveUrl:source?source.url:null,driveFolderPath:source?(this.driveFolderStack||[]).map(x=>x.name).join(' / '):'',syncStatus:source?'synced':'pending',title:title||(source?source.name:file.name),field,values,fileName:source?source.name:file.name,mimeType:source?source.mimeType:(file.type||'application/octet-stream'),createdAt:Date.now(),externalDriveFile:Boolean(source)});Storage.save();document.getElementById('technical-doc-form').reset();this.selectedDriveFile=null;document.getElementById('td-drive-selected').textContent='También puedes subir un archivo desde este dispositivo:';this.renderList();if(!source&&navigator.onLine&&DriveSync.configured())this.syncDoc(id);Helpers.toast(source?'Documento de Drive asociado sin descargarlo.':'Documento guardado y asociado a sus valores.','success');}catch(err){console.error(err);Helpers.toast('No se pudo guardar el documento.','warning');}},
       async remove(id){const doc=(State.technicalDocuments||[]).find(d=>d.id===id);if(!doc)return;const message=doc.externalDriveFile?'¿Quitar la asociación de este documento? El archivo original seguirá intacto en Google Drive.':'¿Quitar este documento de la biblioteca?';if(!confirm(message))return;State.technicalDocuments=(State.technicalDocuments||[]).filter(d=>d.id!==id);try{if(!doc.externalDriveFile)await PhotoManager.remove('technical-doc:'+id);}catch(e){console.warn(e);}if(this.editingDocId===id)this.cancelEdit();Storage.save();this.renderList();},
       matchesFor(field,value){const key=this.norm(value);if(!key)return [];return (State.technicalDocuments||[]).filter(d=>d.field===field&&(d.values||[]).some(v=>this.norm(v)===key));},
@@ -9012,7 +9012,8 @@ const Sharing = {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
         return { id: n.id, originId: n.importedId || n.id, originOwner: n.importedFrom || this.me(), title: n.title, body: n.body, category: n.category, createdAt: n.createdAt, updatedAt: n.updatedAt, unit: (id && unitOf(id)) || n.sharedUnit || '', units: [(id && unitOf(id)) || n.sharedUnit, ...(n.extraUnits || [])].filter(Boolean) };
       }),
-      jobs: []
+      jobs: [],
+      docs: this.sharedDocs().filter(d => !this.docReady || this.docReady.has(d.driveFileId)).map(d => ({ driveFileId: d.driveFileId, title: d.title, field: d.field, values: d.values, fileName: d.fileName, mimeType: d.mimeType, driveUrl: d.driveUrl }))
     };
   },
 
@@ -9038,6 +9039,9 @@ const Sharing = {
   async publish(force = false) {
     if (!this.ready() || this.busy || !this.cfg.emails.length) return;
     await this.idle();
+    if (this.granting) return;
+    this.granting = true;
+    try { await this.syncDocGrants(); } finally { this.granting = false; }
     const data = this.payload(); const hash = JSON.stringify({ ...data, updatedAt: 0 });
     if (!force && hash === this.lastHash) return;
     this.busy = true;
@@ -9136,6 +9140,73 @@ const Sharing = {
     });
     return rows.map(r => `<div>${r}</div>`).join('');
   },
+  // ---- Documentos de la biblioteca ----------------------------------------------
+  sharedDocs() { return (State.technicalDocuments || []).filter(d => d.shared !== false && !d.sharedFrom && d.driveFileId); },
+  setDocShared(id, on) {
+    const d = (State.technicalDocuments || []).find(x => x.id === id); if (!d) return;
+    d.shared = !!on; Storage.save(); this.publish(true);
+  },
+  // Da o retira lectura archivo a archivo, sin correos. Solo retira lo que concedió la app.
+  async syncDocGrants() {
+    const granted = this.cfg.granted || {}; const emails = this.cfg.emails; let failed = 0;
+    const docs = State.technicalDocuments || [];
+    docs.forEach(d => { if (!d.sharedFrom && d.driveFileId && d.sharedWith?.length) granted[d.driveFileId] = [...new Set([...(granted[d.driveFileId] || []), ...d.sharedWith])]; });
+    const wanted = new Set(this.sharedDocs().map(d => d.driveFileId));
+    const perms = async id => (await DriveSync.apiJson('files/' + encodeURIComponent(id) + '/permissions?supportsAllDrives=true&fields=permissions(id,emailAddress,role)')).permissions || [];
+    this.docReady = new Set();
+    for (const id of new Set([...wanted, ...Object.keys(granted)])) {
+      const have = granted[id] || []; const need = wanted.has(id) ? emails : [];
+      const add = need.filter(e => !have.includes(e)), drop = have.filter(e => !need.includes(e));
+      let now = have.slice(), ok = true;
+      try {
+        if (add.length || drop.length) {
+          const list = await perms(id);
+          for (const email of add) {
+            if (list.some(x => String(x.emailAddress || '').toLowerCase() === email)) continue; // ya tenía acceso
+            await DriveSync.apiJson('files/' + encodeURIComponent(id) + '/permissions?sendNotificationEmail=false&supportsAllDrives=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'reader', emailAddress: email }) });
+            now.push(email);
+          }
+          for (const email of drop) {
+            for (const x of list) if (String(x.emailAddress || '').toLowerCase() === email && x.role === 'reader') await DriveSync.api('files/' + encodeURIComponent(id) + '/permissions/' + encodeURIComponent(x.id) + '?supportsAllDrives=true', { method: 'DELETE' });
+            now = now.filter(e => e !== email);
+          }
+        }
+      } catch (e) { ok = false; failed++; console.warn('Documento sin compartir', id, e); }
+      if (now.length) granted[id] = now; else delete granted[id];
+      if (ok && wanted.has(id)) this.docReady.add(id);
+      docs.forEach(d => { if (!d.sharedFrom && d.driveFileId === id && JSON.stringify(d.sharedWith || []) !== JSON.stringify(now)) { d.sharedWith = now; Storage.saveSoon(); } });
+    }
+    this.cfg.granted = granted; this.save();
+    if (failed && failed !== this.lastFailed) Helpers.toast(failed + ' documento(s) no se han podido compartir o retirar. Puede que no sean tuyos.', 'warning');
+    this.lastFailed = failed;
+  },
+  // Añade a mi biblioteca los documentos recibidos y quita los que me han dejado de compartir.
+  autoDocs() {
+    State.technicalDocuments = State.technicalDocuments || [];
+    const done = new Set(this.cfg.docs || []); let changed = false;
+    const fieldName = f => State.globalInstallationFields.find(x => this.norm(x) === this.norm(f)) || f;
+    this.remote.forEach(r => {
+      if (!Array.isArray(r.docs)) return;
+      const offered = new Set(r.docs.map(d => d.driveFileId));
+      const before = State.technicalDocuments.length;
+      State.technicalDocuments = State.technicalDocuments.filter(d => d.sharedFrom !== r.ownerEmail || offered.has(d.driveFileId));
+      if (State.technicalDocuments.length !== before) changed = true;
+      [...done].forEach(k => { if (k.startsWith(r.ownerEmail + '|') && !offered.has(k.slice(r.ownerEmail.length + 1))) done.delete(k); });
+      r.docs.forEach(src => {
+        const data = { title: src.title, field: fieldName(src.field), values: src.values || [], fileName: src.fileName, mimeType: src.mimeType, driveUrl: src.driveUrl };
+        const mine = State.technicalDocuments.find(d => d.driveFileId === src.driveFileId);
+        if (mine) {
+          if (mine.sharedFrom === r.ownerEmail && Object.keys(data).some(k => JSON.stringify(mine[k] ?? null) !== JSON.stringify(data[k] ?? null))) { Object.assign(mine, data); changed = true; }
+          return;
+        }
+        const key = r.ownerEmail + '|' + src.driveFileId; if (done.has(key)) return;
+        State.technicalDocuments.push({ id: 'shd_' + src.driveFileId, driveFileId: src.driveFileId, ...data, externalDriveFile: true, sharedFrom: r.ownerEmail, sharedOwner: r.ownerName || r.ownerEmail, syncStatus: 'synced' });
+        done.add(key); changed = true;
+      });
+    });
+    this.cfg.docs = [...done]; this.save();
+    if (changed) { Storage.save(); UI.refreshAll(); try { TechnicalDocsModule.renderList(); } catch (_e) {} }
+  },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
   extraOf(src) { return (src.units || []).filter(u => this.norm(u) !== this.norm(src.unit)); },
@@ -9222,7 +9293,7 @@ const Sharing = {
     clearTimeout(this.retry);
     const editing = [...document.querySelectorAll('.modal-backdrop,[role="dialog"]')].some(m => m.getClientRects().length);
     if (!DriveSync.checked || DriveSync.pulling || DriveSync.pushing || editing) { this.retry = setTimeout(() => this.merge(), 5000); return; }
-    this.autoImport(); this.relink(); this.autoNotes();
+    this.autoImport(); this.relink(); this.autoNotes(); this.autoDocs();
   },
   // Importa solas las unidades que no tengo. Si luego borro una, no vuelve a entrar.
   autoImport() {
@@ -9285,7 +9356,7 @@ const Sharing = {
       const rows = this.cfg.emails.map(e => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;font-size:13px"><span style="word-break:break-all">${this.esc(e)}</span><button data-rm="${this.esc(e)}" style="color:#be123c;font-weight:600;font-size:12px">Quitar</button></div>`).join('') || '<p style="font-size:12px;color:#64748b;margin:0 0 8px">Todavía no compartes con nadie.</p>';
       ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:20px;max-height:92vh;overflow:auto">
         <p style="font-weight:700;font-size:16px;margin:0 0 4px">Compartir mis datos</p>
-        <p style="font-size:12px;color:#64748b;margin:0 0 12px">Estas personas verán, solo para leer, tus fichas de instalación, y las notas que marques para compartir. Deben usar la cuenta de Google de ese correo.</p>
+        <p style="font-size:12px;color:#64748b;margin:0 0 12px">Estas personas verán, solo para leer, tus fichas de instalación, las notas que marques y los documentos de la biblioteca que dejes marcados. Deben usar la cuenta de Google de ese correo.</p>
         ${rows}
         <div style="display:flex;gap:6px;margin:10px 0"><input id="share-email" type="email" placeholder="correo@gmail.com" style="flex:1;min-width:0;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px"><button id="share-add" style="padding:9px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:600;font-size:13px">Añadir</button></div>
         <p id="share-msg" style="font-size:12px;color:#475569;margin:0 0 10px;min-height:16px"></p>
@@ -9305,7 +9376,7 @@ const Sharing = {
       };
       ov.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
         const email = b.dataset.rm;
-        try { await this.revoke(email); this.cfg.emails = this.cfg.emails.filter(x => x !== email); this.save(); render(); }
+        try { await this.revoke(email); this.cfg.emails = this.cfg.emails.filter(x => x !== email); this.save(); await this.syncDocGrants(); render(); }
         catch (e) { msg('No se pudo quitar: ' + (e.message || e)); }
       });
     };
