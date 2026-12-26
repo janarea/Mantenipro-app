@@ -2387,7 +2387,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
 
       // Huella de los datos reales: ignora el orden, los campos vacíos y el estado propio de cada dispositivo.
       signature(data) {
-        const skip = ['analytics','receiptImage','syncStatus','receiptSyncStatus','notifiedKeys'];
+        const skip = ['analytics','receiptImage','syncStatus','receiptSyncStatus','notifiedKeys','sync','log','base'];
         const clean = v => {
           if (v === null || v === undefined || v === '' || v === 'none') return undefined;
           if (Array.isArray(v)) return v.length ? v.map(clean) : undefined;
@@ -8949,7 +8949,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       async ensureFreshToken(){if(this.token&&this.tokenExpiresAt>Date.now()+90000)return true;await this.refreshToken(false);return true;},
       async afterAuthorization(interactive){await this.loadAccountInfo();await this.ensureRootFolder();this.setStatus('ok','Cuenta autorizada · '+this.cfg.folderName);try{Sharing.afterConnect();}catch(e){}await this.pull(!!interactive);setTimeout(()=>{PhotoManager.syncAll();ExpensesModule.syncAllReceiptPhotos();},1200);this.loadCopies();},
       async connect(){try{await this.refreshToken(true);await this.afterAuthorization(true);}catch(e){this.setStatus('error',e.message||'No se pudo conectar con Google');}},
-      async api(path,options={},retry=true){if(!this.token){if(this.authEverGranted&&retry){await this.refreshToken(false);}else throw new Error('Conecta primero con tu cuenta Google.');}let r;const isUpload=String(path).startsWith('upload/');const url=isUpload?'https://www.googleapis.com/upload/drive/v3/'+String(path).slice(7):'https://www.googleapis.com/drive/v3/'+path;try{r=await fetch(url,{...options,headers:{Authorization:'Bearer '+this.token,...(options.headers||{})}});}catch(e){throw new Error('No se pudo completar la petición a Google Drive ('+(options.method||'GET')+' '+(isUpload?'/upload/drive/v3/'+String(path).slice(7):'/drive/v3/'+path)+'). Comprueba la conexión y vuelve a intentarlo. Detalle: '+(e?.message||'Failed to fetch'));}if(!r.ok){let d={};try{d=await r.json()}catch(e){}if(r.status===401&&retry&&this.authEverGranted){this.authExpired=true;this.renderAccountLine();try{await this.refreshToken(false);return this.api(path,options,false);}catch(refreshError){this.authExpired=true;this.setStatus('error','Google rechazó la sesión y no se pudo renovar automáticamente. '+(refreshError.message||''));throw refreshError;}}if(r.status===401){this.authExpired=true;this.setStatus('error','Sesión de Google caducada. Se intentó renovar automáticamente, pero Google no lo permitió.');}throw new Error(d.error?.message||('Google Drive '+r.status));}return r;},
+      async api(path,options={},retry=true){if(!this.token){if(this.authEverGranted&&retry){await this.refreshToken(false);}else throw new Error('Conecta primero con tu cuenta Google.');}let r;const isUpload=String(path).startsWith('upload/');const url=isUpload?'https://www.googleapis.com/upload/drive/v3/'+String(path).slice(7):'https://www.googleapis.com/drive/v3/'+path;try{r=await fetch(url,{signal:AbortSignal.timeout?AbortSignal.timeout(isUpload?180000:45000):undefined,...options,headers:{Authorization:'Bearer '+this.token,...(options.headers||{})}});}catch(e){throw new Error('No se pudo completar la petición a Google Drive ('+(options.method||'GET')+' '+(isUpload?'/upload/drive/v3/'+String(path).slice(7):'/drive/v3/'+path)+'). Comprueba la conexión y vuelve a intentarlo. Detalle: '+(e?.message||'Failed to fetch'));}if(!r.ok){let d={};try{d=await r.json()}catch(e){}if(r.status===401&&retry&&this.authEverGranted){this.authExpired=true;this.renderAccountLine();try{await this.refreshToken(false);return this.api(path,options,false);}catch(refreshError){this.authExpired=true;this.setStatus('error','Google rechazó la sesión y no se pudo renovar automáticamente. '+(refreshError.message||''));throw refreshError;}}if(r.status===401){this.authExpired=true;this.setStatus('error','Sesión de Google caducada. Se intentó renovar automáticamente, pero Google no lo permitió.');}throw new Error(d.error?.message||('Google Drive '+r.status));}return r;},
       async apiJson(path,options={}){const r=await this.api(path,options);return r.json();},
       qstr(v){return String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'");},
       async findChild(parent,name,mime){const q=`'${this.qstr(parent)}' in parents and name='${this.qstr(name)}' and trashed=false`;const p=new URLSearchParams({q,pageSize:'100',fields:'files(id,name,mimeType,webViewLink,parents)'});const d=await this.apiJson('files?'+p);return (d.files||[]).find(f=>!mime||f.mimeType===mime)||null;},
@@ -9170,7 +9170,8 @@ const Sharing = {
   // Espera a que dejes de tocar la pantalla antes de hacer el trabajo pesado.
   lastInput: 0,
   async idle() {
-    const limit = Date.now() + 20000;
+    if (this.urgent) return;
+    const limit = Date.now() + 4000;
     while (Date.now() - this.lastInput < 1500 && Date.now() < limit) await new Promise(r => setTimeout(r, 300));
     await new Promise(r => window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 2000 }) : setTimeout(r, 50));
   },
@@ -9276,7 +9277,7 @@ const Sharing = {
       const first = !inst.sync; const sync = inst.sync || {};
       this.fieldsOf(inst).forEach((f, key) => {
         const known = sync[key];
-        if (!known) sync[key] = [f.value, first || f.value === '' ? 0 : Date.now(), this.me()];
+        if (!known) { const t = first || f.value === '' ? 0 : Date.now(); sync[key] = [f.value, t, t ? this.me() : '']; }
         else if (String(known[0] ?? '') !== String(f.value)) {
           this.note(inst, f.label, known[0], f.value, this.me());
           sync[key] = [f.value, Date.now(), this.me()];
@@ -9297,25 +9298,31 @@ const Sharing = {
   combine() {
     this.stamp();
     const conflicts = new Map(); let changed = false;
+    const byUnit = new Map(), maps = new Map();
+    (State.installations || []).forEach(i => { const k = this.norm(i.unit); if (!byUnit.has(k)) byUnit.set(k, []); byUnit.get(k).push(i); });
+    const globals = () => new Map(State.globalInstallationFields.map(n => [this.norm(n), n]));
     this.remote.forEach(r => (r.installations || []).forEach(src => {
       const k = this.norm(src.unit); if (!k) return;
-      (State.installations || []).filter(i => this.norm(i.unit) === k).forEach(inst => {
+      if (!byUnit.has(k)) return;
+      byUnit.get(k).forEach(inst => {
+        if (!maps.has(inst)) maps.set(inst, this.fieldsOf(inst));
+        const mineMap = maps.get(inst);
         const copy = JSON.parse(JSON.stringify({ values: src.values || {} }));
         this.adoptFields(copy, r);
         const theirs = this.fieldsOf({ ...src, values: src.values || {} });
         theirs.forEach((f, key) => {
           const other = src.sync?.[key] || [f.value, 0, r.ownerEmail];
-          if (key.startsWith('v:') && f.value !== '' && !Object.keys(inst.values || {}).some(n => this.norm(n) === key.slice(2))) {
-            const name = State.globalInstallationFields.find(n => this.norm(n) === key.slice(2));
-            if (name) { inst.values = inst.values || {}; inst.values[name] = ''; }
+          if (key.startsWith('v:') && f.value !== '' && !mineMap.has(key)) {
+            const name = globals().get(key.slice(2));
+            if (name) { inst.values = inst.values || {}; inst.values[name] = ''; mineMap.set(key, { label: name, value: '', name }); }
           }
-          const mine = this.fieldsOf(inst).get(key)?.value ?? '';
+          const mine = mineMap.get(key)?.value ?? '';
           const known = inst.sync[key] || [mine, 0, this.me()];
           const tm = known[1] || 0, tt = other[1] || 0;
           if (this.same(key, mine, f.value)) { if (tt > tm) { inst.sync[key] = [mine, tt, other[2]]; changed = true; } return; }
           if (tt > tm || (tt === tm && mine === '')) {
             this.note(inst, f.label, mine, f.value, other[2] || r.ownerEmail, tt);
-            this.setField(inst, key, f.label, f.value, tt, other[2] || r.ownerEmail); changed = true;
+            this.setField(inst, key, f.label, f.value, tt, other[2] || r.ownerEmail); if (mineMap.has(key)) mineMap.get(key).value = f.value; changed = true;
           } else if (!tm && !tt && f.value !== '') {
             const id = inst.id + '|' + key;
             const c = conflicts.get(id) || { id, instId: inst.id, unit: inst.unit, key, label: f.label, mine, options: [] };
@@ -9352,6 +9359,20 @@ const Sharing = {
   logHTML(inst) {
     if (!inst.log?.length) return '';
     return `<details class="rounded-xl border border-slate-200 p-3 text-xs"><summary class="font-bold cursor-pointer">Cambios de la ficha (${inst.log.length})</summary>${inst.log.map(l => `<div class="border-t mt-2 pt-2"><strong>${this.esc(l.field)}</strong>: ${this.esc(l.old || '(vacío)')} → ${this.esc(l.new || '(vacío)')}<div class="text-slate-500">${this.esc(l.by)} · ${this.esc(new Date(l.at).toLocaleString('es-ES'))}</div></div>`).join('')}</details>`;
+  },
+  async manual(msg, start, job) {
+    msg(start); this.urgent = true;
+    let timer;
+    try {
+      await Promise.race([job(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('Google Drive no responde. Cierra esta ventana, pulsa Conectar e inténtalo otra vez.')), 90000); })]);
+      msg((this.cfg.error ? 'Error: ' + this.cfg.error + '. ' : '') + this.summary());
+    } catch (e) { msg('No se ha podido: ' + (e.message || e)); }
+    finally { clearTimeout(timer); this.urgent = false; }
+  },
+  summary() {
+    const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + '. ';
+    if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
+    return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
   },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
@@ -9512,8 +9533,8 @@ const Sharing = {
         <button id="share-close" style="width:100%;padding:10px;border-radius:12px;background:#f1f5f9;font-weight:600;font-size:13px">Cerrar</button></div>`;
       const msg = t => { const m = ov.querySelector('#share-msg'); if (m) m.textContent = t; };
       ov.querySelector('#share-close').onclick = () => ov.remove();
-      ov.querySelector('#share-now').onclick = async () => { msg('Actualizando…'); await this.publish(true); await this.pull(); msg(this.summary()); };
-      ov.querySelector('#share-all').onclick = async () => { msg('Descargando…'); await this.receiveAll(); msg(this.summary()); };
+      ov.querySelector('#share-now').onclick = () => this.manual(msg, 'Actualizando…', async () => { if (!this.ready()) throw new Error('Conecta primero con Google Drive.'); await this.publish(true); await this.pull(); });
+      ov.querySelector('#share-all').onclick = () => this.manual(msg, 'Descargando…', async () => { if (!this.ready()) throw new Error('Conecta primero con Google Drive.'); await this.receiveAll(); });
       ov.querySelector('#share-add').onclick = async () => {
         const email = ov.querySelector('#share-email').value.trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg('Escribe un correo válido.'); return; }
