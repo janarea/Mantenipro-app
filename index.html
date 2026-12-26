@@ -9021,7 +9021,7 @@ const Sharing = {
   async ensureFolder() {
     if (this.cfg.folderId) { try { const f = await DriveSync.apiJson('files/' + encodeURIComponent(this.cfg.folderId) + '?fields=id,trashed'); if (!f.trashed) return this.cfg.folderId; } catch (_e) {} }
     await DriveSync.ensureRootFolder();
-    const f = await DriveSync.makeFolder(DriveSync.cfg.folderId, 'Compartido');
+    const f = await DriveSync.findChild(DriveSync.cfg.folderId, 'Compartido') || await DriveSync.makeFolder(DriveSync.cfg.folderId, 'Compartido');
     this.cfg.folderId = f.id; this.save(); return f.id;
   },
   async grant(email) {
@@ -9037,11 +9037,17 @@ const Sharing = {
     for (const p of d.permissions || []) if (String(p.emailAddress || '').toLowerCase() === email && p.role !== 'owner') await DriveSync.api('files/' + encodeURIComponent(folder) + '/permissions/' + encodeURIComponent(p.id), { method: 'DELETE' });
   },
   async publish(force = false) {
-    if (!this.ready() || this.busy || !this.cfg.emails.length) return;
+    if (this.publishing) { this.again = true; this.againForce = this.againForce || force; return this.publishing; }
+    this.publishing = (async () => {
+      let f = force;
+      do { this.again = false; this.againForce = false; await this.publishOnce(f); f = this.againForce; } while (this.again);
+    })().finally(() => { this.publishing = null; });
+    return this.publishing;
+  },
+  async publishOnce(force = false) {
+    if (!this.ready() || !DriveSync.checked || !this.cfg.emails.length) { if (this.cfg.emails.length) this.schedulePublish(); return; }
     await this.idle();
-    if (this.granting) return;
-    this.granting = true;
-    try { await this.syncDocGrants(); } finally { this.granting = false; }
+    await this.syncDocGrants();
     const data = this.payload(); const hash = JSON.stringify({ ...data, updatedAt: 0 });
     if (!force && hash === this.lastHash) return;
     this.busy = true;
@@ -9086,7 +9092,28 @@ const Sharing = {
     this.poll = setInterval(() => { if (document.visibilityState === 'visible') this.pull(); }, 90000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.pull(); });
   },
-  afterConnect() { this.pull(); this.publish(true); },
+  // Si cambio de cuenta, olvido lo recibido con la anterior.
+  checkAccount() {
+    const me = this.me(); if (!me) return;
+    if (this.cfg.account && this.cfg.account !== me) this.cfg = { emails: [], folderId: '', fileId: '', account: me };
+    this.cfg.account = me; this.save();
+  },
+  async loadPeople() {
+    try {
+      await DriveSync.ensureRootFolder();
+      const folder = await DriveSync.findChild(DriveSync.cfg.folderId, 'Compartido'); if (!folder) return;
+      const d = await DriveSync.apiJson('files/' + encodeURIComponent(folder.id) + '/permissions?fields=permissions(id,emailAddress,role)');
+      this.cfg.folderId = folder.id;
+      this.cfg.emails = (d.permissions || []).filter(x => x.role !== 'owner' && x.emailAddress).map(x => x.emailAddress.toLowerCase());
+      this.save();
+    } catch (e) { console.warn('No se pudo leer con quién compartes', e); }
+  },
+  async afterConnect() { this.checkAccount(); await this.loadPeople(); this.pull(); this.publish(true); },
+  // Olvida lo que borré o ya recibí y vuelve a traer todo lo compartido.
+  async receiveAll() {
+    this.cfg.imported = []; this.cfg.notes = []; this.cfg.docs = []; this.stamp = null; this.save();
+    await this.pull();
+  },
 
   // ---- Consultas para las pantallas ------------------------------------------------
   remoteInstallations() {
@@ -9361,10 +9388,12 @@ const Sharing = {
         <div style="display:flex;gap:6px;margin:10px 0"><input id="share-email" type="email" placeholder="correo@gmail.com" style="flex:1;min-width:0;padding:9px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px"><button id="share-add" style="padding:9px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:600;font-size:13px">Añadir</button></div>
         <p id="share-msg" style="font-size:12px;color:#475569;margin:0 0 10px;min-height:16px"></p>
         <button id="share-now" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1;font-weight:600;font-size:13px;margin-bottom:8px">Actualizar ahora</button>
+        <button id="share-all" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1;font-weight:600;font-size:13px;margin-bottom:8px">Volver a recibir todo</button>
         <button id="share-close" style="width:100%;padding:10px;border-radius:12px;background:#f1f5f9;font-weight:600;font-size:13px">Cerrar</button></div>`;
       const msg = t => { const m = ov.querySelector('#share-msg'); if (m) m.textContent = t; };
       ov.querySelector('#share-close').onclick = () => ov.remove();
       ov.querySelector('#share-now').onclick = async () => { msg('Actualizando…'); await this.publish(true); await this.pull(); msg('Hecho. Personas con datos recibidos: ' + this.remote.length); };
+      ov.querySelector('#share-all').onclick = async () => { msg('Descargando…'); await this.receiveAll(); msg('Listo. Personas que comparten contigo: ' + this.remote.length); };
       ov.querySelector('#share-add').onclick = async () => {
         const email = ov.querySelector('#share-email').value.trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg('Escribe un correo válido.'); return; }
