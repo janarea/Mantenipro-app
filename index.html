@@ -2414,6 +2414,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         this.savePending = false;
         clearTimeout(this.saveTimer);
         this.syncAllInstallationsWithSchema();
+        try { Sharing.stamp(); } catch (_e) {}
         const serialized = JSON.stringify(this.snapshot());
         // Primero persistimos el dato principal. Después dejamos una copia local
         // recuperable para proteger los cambios recientes ante una descarga de Drive.
@@ -7100,6 +7101,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           : `<p class="text-xs text-slate-400">No hay coordenadas GPS guardadas.</p>`;
         document.getElementById('detail-inst-body').innerHTML = `
           ${sharedBanner}
+          ${Sharing.logHTML(inst)}
           <section class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Datos administrativos y generales</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
               <span class="text-[11px] text-slate-400 block">Unidad</span>
@@ -9010,7 +9012,7 @@ const Sharing = {
     const unitOf = id => { const i = instById.get(id); return i ? i.unit : ''; };
     return {
       version: 1, ownerEmail: this.me(), ownerName: DriveSync.accountName || this.me(), updatedAt: Date.now(),
-      installations: (State.installations || []).map(i => ({ id: i.id, unit: i.unit, address: i.address, barcode: i.barcode, latitude: i.latitude, longitude: i.longitude, values: i.values })),
+      installations: (State.installations || []).map(i => ({ id: i.id, unit: i.unit, address: i.address, barcode: i.barcode, latitude: i.latitude, longitude: i.longitude, values: i.values, sync: i.sync })),
       fieldConfig: State.globalInstallationFieldConfig || {}, sectionLabels: State.installationSectionLabels || {},
       notes: (State.notes || []).filter(n => n.shared === true).map(n => {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
@@ -9252,37 +9254,104 @@ const Sharing = {
     this.cfg.docs = [...done]; this.save();
     if (changed) { Storage.save(); UI.refreshAll(); try { TechnicalDocsModule.renderList(); } catch (_e) {} }
   },
-  // Lleva a las fichas importadas los cambios del autor, sin pisar lo que yo haya modificado.
-  autoUpdate() {
-    let changed = false;
-    const empty = v => v === undefined || v === null || v === '';
-    (State.installations || []).forEach(inst => {
-      if (!inst.importedFrom) return;
-      const owner = this.remote.find(r => r.ownerEmail === inst.importedFrom);
-      const src = (owner?.installations || []).find(i => this.norm(i.unit) === this.norm(inst.unit));
-      if (!src) return;
-      const base = inst.base || {}; const next = {};
-      const apply = (key, mine, theirs, set) => {
-        next[key] = theirs ?? '';
-        if (String(mine ?? '') === String(theirs ?? '')) return;
-        const untouched = key in base && String(mine ?? '') === String(base[key]);
-        if (untouched || (empty(mine) && !(key in base))) { set(theirs ?? ''); changed = true; }
-      };
-      ['address', 'barcode', 'latitude', 'longitude'].forEach(k => apply(k, inst[k], src[k], v => { inst[k] = v === '' && (k === 'latitude' || k === 'longitude') ? null : v; }));
-      const copy = JSON.parse(JSON.stringify({ values: src.values || {} }));
-      this.adoptFields(copy, owner);
-      inst.values = inst.values || {};
-      // Campos que el autor tenía y ha dejado en blanco.
-      Object.keys(base).filter(k => k.startsWith('v:')).forEach(k => { const name = k.slice(2); if (!(name in copy.values)) copy.values[name] = ''; });
-      Object.entries(copy.values).forEach(([name, v]) => apply('v:' + name, inst.values[name], v, val => { inst.values[name] = val; }));
-      if (JSON.stringify(next) !== JSON.stringify(inst.base || {})) { inst.base = next; changed = true; }
-    });
-    if (changed) { Storage.save(); UI.refreshAll(); }
+  // ---- Ficha común por número de unidad -------------------------------------------
+  // Cada campo guarda [valor, fecha, autor]. Gana el último cambio; fecha 0 = dato anterior.
+  BASIC: ['address', 'barcode', 'latitude', 'longitude'],
+  LABELS: { address: 'Dirección', barcode: 'Código', latitude: 'Latitud', longitude: 'Longitud' },
+  fieldsOf(inst) {
+    const m = new Map(this.BASIC.map(k => [k, { label: this.LABELS[k], value: inst[k] ?? '', name: k }]));
+    Object.entries(inst.values || {}).forEach(([name, v]) => m.set('v:' + this.norm(name), { label: name, value: v ?? '', name }));
+    return m;
   },
-  summary() {
-    const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + (this.cfg.error ? '. Error: ' + this.cfg.error : '') + '. ';
-    if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
-    return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
+  same(key, a, b) {
+    const n = v => key === 'address' ? String(v ?? '').toLocaleLowerCase('es').replace(/[^\p{L}\p{N}]+/gu, '') : String(v ?? '').trim().toLocaleLowerCase('es');
+    return n(a) === n(b);
+  },
+  note(inst, label, before, after, by, at) {
+    inst.log = [{ at: at || Date.now(), by, field: label, old: String(before ?? ''), new: String(after ?? '') }, ...(inst.log || [])].slice(0, 30);
+  },
+  // Anota la fecha de lo que yo cambio (se llama en cada guardado).
+  stamp() {
+    (State.installations || []).forEach(inst => {
+      const first = !inst.sync; const sync = inst.sync || {};
+      this.fieldsOf(inst).forEach((f, key) => {
+        const known = sync[key];
+        if (!known) sync[key] = [f.value, first || f.value === '' ? 0 : Date.now(), this.me()];
+        else if (String(known[0] ?? '') !== String(f.value)) {
+          this.note(inst, f.label, known[0], f.value, this.me());
+          sync[key] = [f.value, Date.now(), this.me()];
+        }
+      });
+      inst.sync = sync;
+    });
+  },
+  setField(inst, key, label, value, time, by) {
+    if (key.startsWith('v:')) {
+      inst.values = inst.values || {};
+      let name = Object.keys(inst.values).find(n => this.norm(n) === key.slice(2)) || State.globalInstallationFields.find(n => this.norm(n) === key.slice(2));
+      if (!name) return;
+      inst.values[name] = value;
+    } else inst[key] = value === '' && (key === 'latitude' || key === 'longitude') ? null : value;
+    inst.sync[key] = [value, time, by];
+  },
+  combine() {
+    this.stamp();
+    const conflicts = new Map(); let changed = false;
+    this.remote.forEach(r => (r.installations || []).forEach(src => {
+      const k = this.norm(src.unit); if (!k) return;
+      (State.installations || []).filter(i => this.norm(i.unit) === k).forEach(inst => {
+        const copy = JSON.parse(JSON.stringify({ values: src.values || {} }));
+        this.adoptFields(copy, r);
+        const theirs = this.fieldsOf({ ...src, values: src.values || {} });
+        theirs.forEach((f, key) => {
+          const other = src.sync?.[key] || [f.value, 0, r.ownerEmail];
+          if (key.startsWith('v:') && f.value !== '' && !Object.keys(inst.values || {}).some(n => this.norm(n) === key.slice(2))) {
+            const name = State.globalInstallationFields.find(n => this.norm(n) === key.slice(2));
+            if (name) { inst.values = inst.values || {}; inst.values[name] = ''; }
+          }
+          const mine = this.fieldsOf(inst).get(key)?.value ?? '';
+          const known = inst.sync[key] || [mine, 0, this.me()];
+          const tm = known[1] || 0, tt = other[1] || 0;
+          if (this.same(key, mine, f.value)) { if (tt > tm) { inst.sync[key] = [mine, tt, other[2]]; changed = true; } return; }
+          if (tt > tm || (tt === tm && mine === '')) {
+            this.note(inst, f.label, mine, f.value, other[2] || r.ownerEmail, tt);
+            this.setField(inst, key, f.label, f.value, tt, other[2] || r.ownerEmail); changed = true;
+          } else if (!tm && !tt && f.value !== '') {
+            const id = inst.id + '|' + key;
+            const c = conflicts.get(id) || { id, instId: inst.id, unit: inst.unit, key, label: f.label, mine, options: [] };
+            if (!c.options.some(o => this.same(key, o.value, f.value))) c.options.push({ value: f.value, by: r.ownerName || r.ownerEmail });
+            conflicts.set(id, c);
+          }
+        });
+      });
+    }));
+    if (changed) { Storage.save(); UI.refreshAll(); }
+    if (conflicts.size && !this.snoozed) this.askConflicts([...conflicts.values()]);
+  },
+  askConflicts(list) {
+    if (document.getElementById('share-conflicts')) return;
+    const ov = document.createElement('div'); ov.id = 'share-conflicts'; ov.setAttribute('role', 'dialog');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100080;display:flex;align-items:center;justify-content:center;padding:16px';
+    const shown = list.slice(0, 20);
+    const opt = (i, v, label, checked) => `<label style="display:flex;gap:8px;padding:4px 0;font-size:13px"><input type="radio" name="c${i}" value="${v}" ${checked ? 'checked' : ''}><span>${label}</span></label>`;
+    ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto;padding:18px"><p style="font-weight:700;margin:0 0 4px">Datos distintos en la misma unidad</p><p style="font-size:12px;color:#64748b;margin:0 0 10px">Elige el valor correcto. Quedará igual para todos.</p>${shown.map((c, i) => `<div style="border-top:1px solid #e2e8f0;padding:8px 0"><div style="font-size:12px;font-weight:700">${this.esc(c.unit)} · ${this.esc(c.label)}</div>${opt(i, -1, this.esc(c.mine) + ' <em style="color:#64748b">(el mío)</em>', true)}${c.options.map((o, j) => opt(i, j, this.esc(o.value) + ' <em style="color:#64748b">(' + this.esc(o.by) + ')</em>')).join('')}</div>`).join('')}<div style="display:flex;gap:8px;margin-top:10px"><button id="sc-later" aria-label="cerrar" style="flex:1;padding:10px;border-radius:12px;background:#f1f5f9;font-weight:600">Más tarde</button><button id="sc-ok" style="flex:1;padding:10px;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:600">Aplicar</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#sc-later').onclick = () => { this.snoozed = true; ov.remove(); };
+    ov.querySelector('#sc-ok').onclick = () => {
+      shown.forEach((c, i) => {
+        const inst = State.installations.find(x => x.id === c.instId); if (!inst) return;
+        const n = Number(ov.querySelector(`input[name="c${i}"]:checked`).value);
+        const value = n < 0 ? c.mine : c.options[n].value;
+        if (n >= 0) this.note(inst, c.label, c.mine, value, this.me());
+        this.setField(inst, c.key, c.label, value, Date.now(), this.me());
+      });
+      ov.remove(); Storage.save(); UI.refreshAll(); this.publish(false);
+      if (list.length > shown.length) this.merge();
+    };
+  },
+  logHTML(inst) {
+    if (!inst.log?.length) return '';
+    return `<details class="rounded-xl border border-slate-200 p-3 text-xs"><summary class="font-bold cursor-pointer">Cambios de la ficha (${inst.log.length})</summary>${inst.log.map(l => `<div class="border-t mt-2 pt-2"><strong>${this.esc(l.field)}</strong>: ${this.esc(l.old || '(vacío)')} → ${this.esc(l.new || '(vacío)')}<div class="text-slate-500">${this.esc(l.by)} · ${this.esc(new Date(l.at).toLocaleString('es-ES'))}</div></div>`).join('')}</details>`;
   },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
@@ -9371,7 +9440,7 @@ const Sharing = {
     const editing = [...document.querySelectorAll('.modal-backdrop,[role="dialog"]')].some(m => m.getClientRects().length);
     if (!DriveSync.checked && !DriveSync.pulling && !DriveSync.pushing) DriveSync.pull(false).catch(() => {});
     if (!DriveSync.checked || DriveSync.pulling || DriveSync.pushing || editing) { this.retry = setTimeout(() => this.merge(), 5000); return; }
-    this.autoImport(); this.autoUpdate(); this.relink(); this.autoNotes(); this.autoDocs();
+    this.autoImport(); this.combine(); this.relink(); this.autoNotes(); this.autoDocs();
   },
   // Importa solas las unidades que no tengo. Si luego borro una, no vuelve a entrar.
   autoImport() {
