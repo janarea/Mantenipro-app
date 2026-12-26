@@ -9058,11 +9058,11 @@ const Sharing = {
     this.busy = true;
     try {
       const folder = await this.ensureFolder();
-      let id = this.cfg.fileId;
-      if (!id) { const f = await DriveSync.findChild(folder, 'compartido.json'); id = f?.id || ''; }
+      const found = await DriveSync.findChild(folder, 'compartido.json');
+      const id = found?.id || '';
       this.cfg.fileId = await DriveSync.writeJsonFile(folder, 'compartido.json', data, id || null);
-      this.save(); this.lastHash = hash;
-    } catch (e) { console.warn('No se pudo publicar lo compartido', e); }
+      this.cfg.sentAt = Date.now(); this.cfg.error = ''; this.save(); this.lastHash = hash;
+    } catch (e) { this.cfg.error = String(e.message || e); this.save(); console.warn('No se pudo publicar lo compartido', e); }
     finally { this.busy = false; }
   },
   schedulePublish() { clearTimeout(this.timer); this.timer = setTimeout(() => this.publish(false), 6000); },
@@ -9074,6 +9074,14 @@ const Sharing = {
       const q = "name='compartido.json' and trashed=false and not 'me' in owners";
       const p = new URLSearchParams({ q, pageSize: '50', fields: 'files(id,name,modifiedTime,owners(emailAddress,displayName))', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
       const d = await DriveSync.apiJson('files?' + p);
+      try {
+        const fp = new URLSearchParams({ q: "name='Compartido' and mimeType='application/vnd.google-apps.folder' and sharedWithMe=true and trashed=false", pageSize: '50', fields: 'files(id)', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+        const folders = (await DriveSync.apiJson('files?' + fp)).files || [];
+        for (const folder of folders) {
+          const cp = new URLSearchParams({ q: "'" + folder.id + "' in parents and name='compartido.json' and trashed=false", fields: 'files(id,name,modifiedTime,owners(emailAddress,displayName))', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+          for (const f of (await DriveSync.apiJson('files?' + cp)).files || []) { d.files = d.files || []; if (!d.files.some(x => x.id === f.id)) d.files.push(f); }
+        }
+      } catch (e) { console.warn('No se pudieron revisar las carpetas compartidas', e); }
       const stamp = (d.files || []).map(f => f.id + ':' + f.modifiedTime).sort().join('|');
       if (stamp !== this.stamp) {
         const byOwner = new Map(); let failed = false;
@@ -9272,8 +9280,9 @@ const Sharing = {
     if (changed) { Storage.save(); UI.refreshAll(); }
   },
   summary() {
-    if (!this.remote.length) return 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
-    return 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
+    const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + (this.cfg.error ? '. Error: ' + this.cfg.error : '') + '. ';
+    if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
+    return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
   },
   preview(n) { return String(n.body || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2).join('\n') || 'Nota sin texto'; },
   noteIn(n, inst) { return n.linkRef === 'installation:' + inst.id || (n.extraUnits || []).some(u => this.norm(u) === this.norm(inst.unit)); },
