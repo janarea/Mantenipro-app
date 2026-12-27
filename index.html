@@ -9098,7 +9098,7 @@ const Sharing = {
           }
         }
         await this.idle();
-        const next = [...byOwner.values()];
+        const next = [...byOwner.values()].filter(o => !(this.cfg.blocked || []).includes(String(o.ownerEmail || '').toLowerCase()));
         const changed = JSON.stringify(next) !== JSON.stringify(this.remote);
         if (!failed) this.stamp = stamp;
         if (changed) { this.remote = next; this.saveRemote(); try { UI.refreshCurrent(); } catch (_e) {} }
@@ -9125,7 +9125,10 @@ const Sharing = {
       const folder = await DriveSync.findChild(DriveSync.cfg.folderId, 'Compartido'); if (!folder) return;
       const d = await DriveSync.apiJson('files/' + encodeURIComponent(folder.id) + '/permissions?fields=permissions(id,emailAddress,role)');
       this.cfg.folderId = folder.id;
+      const before = this.cfg.emails || [];
       this.cfg.emails = (d.permissions || []).filter(x => x.role !== 'owner' && x.emailAddress).map(x => x.emailAddress.toLowerCase());
+      this.cfg.blocked = (this.cfg.blocked || []).filter(x => !this.cfg.emails.includes(x));
+      before.filter(x => !this.cfg.emails.includes(x)).forEach(x => this.forget(x));
       this.save();
     } catch (e) { console.warn('No se pudo leer con quién compartes', e); }
   },
@@ -9372,6 +9375,13 @@ const Sharing = {
     } catch (e) { msg('No se ha podido: ' + (e.message || e)); }
     finally { clearTimeout(timer); this.urgent = false; }
   },
+  forget(email) {
+    this.cfg.blocked = [...new Set([...(this.cfg.blocked || []), email])];
+    this.remote = this.remote.filter(r => String(r.ownerEmail || '').toLowerCase() !== email);
+    this.stamp = null; this.pending = []; this.save(); this.saveRemote();
+    document.getElementById('share-conflicts')?.remove();
+    try { UI.refreshAll(); } catch (_e) {}
+  },
   summary() {
     const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + '. ';
     if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
@@ -9392,6 +9402,7 @@ const Sharing = {
   statusHTML(inst) {
     const others = this.sameUnit(inst.unit); if (!others.length) return '';
     const { list, pendingChoice } = this.differences(inst);
+    if (!list.length) return '';
     const who = this.esc(others.map(o => o._owner).join(', '));
     const body = !list.length ? '<div>Datos al día.</div>'
       : `<div>${list.length === 1 ? '1 dato distinto' : list.length + ' datos distintos'}${pendingChoice ? '.' : ', ya elegidos; falta que el otro sincronice.'}</div><button type="button" onclick="Sharing.chooseFor('${this.esc(inst.id)}')" style="padding:8px 14px;border-radius:10px;background:#1d4ed8;color:#fff;font-weight:600">Elegir valores</button>`;
@@ -9570,12 +9581,12 @@ const Sharing = {
         if (email === this.me()) { msg('Ese es tu propio correo.'); return; }
         if (this.cfg.emails.includes(email)) { msg('Ya está en la lista.'); return; }
         if (!this.ready()) { msg('Conecta primero con Google Drive.'); return; }
-        try { msg('Concediendo acceso…'); await this.grant(email); this.cfg.emails.push(email); this.save(); await this.publish(true); render(); ov.querySelector('#share-msg').textContent = 'Acceso concedido a ' + email; }
+        try { msg('Concediendo acceso…'); await this.grant(email); this.cfg.emails.push(email); this.cfg.blocked = (this.cfg.blocked || []).filter(x => x !== email); this.stamp = null; this.save(); await this.publish(true); render(); ov.querySelector('#share-msg').textContent = 'Acceso concedido a ' + email; }
         catch (e) { msg('No se pudo: ' + (e.message || e)); }
       };
       ov.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
         const email = b.dataset.rm;
-        try { await this.revoke(email); this.cfg.emails = this.cfg.emails.filter(x => x !== email); this.save(); await this.syncDocGrants(); render(); }
+        try { await this.revoke(email); this.cfg.emails = this.cfg.emails.filter(x => x !== email); this.forget(email); await this.syncDocGrants(); render(); }
         catch (e) { msg('No se pudo quitar: ' + (e.message || e)); }
       });
     };
