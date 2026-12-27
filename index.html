@@ -6832,6 +6832,16 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const latitude = document.getElementById('inst-lat').value === '' ? null : Number(document.getElementById('inst-lat').value);
         const longitude = document.getElementById('inst-lon').value === '' ? null : Number(document.getElementById('inst-lon').value);
 
+        // El número de unidad es único (sin distinguir mayúsculas).
+        const current = id ? State.installations.find(i => i.id === id) : null;
+        const sameUnit = v => Sharing.norm(v) === Sharing.norm(unit);
+        const clash = (!current || !sameUnit(current.unit)) && State.installations.find(i => i.id !== id && sameUnit(i.unit));
+        if (clash) {
+          Helpers.toast(`La unidad ${clash.unit} ya existe${clash.address ? ' (' + clash.address + ')' : ''}. No se ha guardado.`, 'warning');
+          document.getElementById('inst-unit').focus();
+          return;
+        }
+
         const previousValues = id ? (State.installations.find(i => i.id === id)?.values || {}) : {};
         const values = { ...previousValues };
         State.globalInstallationFields.forEach(f => { if (!(f in values)) values[f] = ''; });
