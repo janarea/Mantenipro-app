@@ -6718,7 +6718,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
       },
 
       isOtis2000Value(value) {
-        return /otis\\s*[-_ ]?\\s*2000/i.test(String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,''));
+        return /otis\s*[-_ ]?\s*2000/i.test(String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''));
       },
 
       getManiobraSuggestions() {
@@ -6769,11 +6769,13 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
           const encodedField=encodeURIComponent(fieldName);
           const isManiobra=Helpers.normalizeStr(fieldName)==='maniobra';
           const suggestions=isManiobra?this.getManiobraSuggestions():[];
-          if(isManiobra && cfg.type!=='select' && cfg.type!=='boolean' && cfg.type!=='photo') {
-            const listId='inst-maniobra-suggestions';
-            input=input.replace('<input ',`<input list="${listId}" `);
-            input+=`<datalist id="${listId}">${suggestions.map(v=>`<option value="${String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}"></option>`).join('')}</datalist>`;
-            const checked=String((instObj?.values||{})._otis2000Lcb2C ?? currentInputs._otis2000Lcb2C ?? '')==='true';
+          if(isManiobra) {
+            if(cfg.type!=='select' && cfg.type!=='boolean' && cfg.type!=='photo') {
+              const listId='inst-maniobra-suggestions';
+              input=input.replace('<input ',`<input list="${listId}" `);
+              input+=`<datalist id="${listId}">${suggestions.map(v=>`<option value="${String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}"></option>`).join('')}</datalist>`;
+            }
+            const checked=String(instObj?.values?._otis2000Lcb2C ?? '')==='true';
             if(this.isOtis2000Value(val)) input+=`<label class="mt-2 flex items-center gap-2 text-xs font-medium text-slate-700"><input type="checkbox" data-gfield-special="otis2000-lcb2c" ${checked?'checked':''} class="rounded border-slate-300"> Lcb2C</label>`;
             input=input.replace('data-gfield="'+fieldName.replace(/"/g,'&quot;')+'"','data-gfield="'+fieldName.replace(/"/g,'&quot;')+'" oninput="InstallationsModule.refreshManiobraOption(this)" onchange="InstallationsModule.refreshManiobraOption(this)"');
           }
