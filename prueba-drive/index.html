@@ -7071,7 +7071,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         const customRows = (State.installationSectionOrder || ['administrativa','tecnica','otros']).map(section => {
           const fields=State.globalInstallationFields.filter(name=>(State.globalInstallationFieldConfig[name]?.section||'otros')===section);
           if(!fields.length)return '';
-          return `<section class="mt-3"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">${State.installationSectionLabels[section]||section}</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${fields.map(name=>{const cfg=State.globalInstallationFieldConfig[name]||{};const val=inst.values?.[name]??'';const shown=cfg.type==='boolean'?(val===true||val==='true'?'Sí':val===false||val==='false'?'No':'—'):cfg.type==='photo'&&String(val).startsWith('data:image/')?`<img src="${val}" alt="${name}" class="max-w-full max-h-36 object-contain rounded-lg">`:(val===''||val==null?'—':String(val)+(cfg.type==='measure'&&cfg.unit?' '+cfg.unit:''));return `<div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><button type="button" onclick="TechnicalDocsModule.showForValue(decodeURIComponent('${encodeURIComponent(name)}'),decodeURIComponent('${encodeURIComponent(String(val ?? ""))}'))" class="text-[11px] text-blue-700 block text-left hover:underline">${name}</button><span class="text-xs font-semibold text-slate-800">${shown}</span></div>`;}).join('')}</div></section>`;
+          const plainName=v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,'');const lcb=Object.entries(inst.values||{}).some(([k,v])=>plainName(k)==='lcb2c'&&[true,'true','Sí','Si'].includes(v));return `<section class="mt-3"><h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">${State.installationSectionLabels[section]||section}</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${fields.filter(name=>plainName(name)!=='lcb2c').map(name=>{const cfg=State.globalInstallationFieldConfig[name]||{};const val=inst.values?.[name]??'';const shown=cfg.type==='boolean'?(val===true||val==='true'?'Sí':val===false||val==='false'?'No':'—'):cfg.type==='photo'&&String(val).startsWith('data:image/')?`<img src="${val}" alt="${name}" class="max-w-full max-h-36 object-contain rounded-lg">`:(val===''||val==null?'—':String(val)+(cfg.type==='measure'&&cfg.unit?' '+cfg.unit:''));return `<div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100"><button type="button" onclick="TechnicalDocsModule.showForValue(decodeURIComponent('${encodeURIComponent(name)}'),decodeURIComponent('${encodeURIComponent(String(val ?? ""))}'))" class="text-[11px] text-blue-700 block text-left hover:underline">${name}</button><span class="text-xs font-semibold text-slate-800">${shown}</span>${lcb&&plainName(name)==='maniobra'?'<span class="ml-2 inline-block px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold">LCB2C</span>':''}</div>`;}).join('')}</div></section>`;
         }).join('');
 
         const linkedNotes = (State.notes || []).filter(n => Sharing.noteIn(n, inst))
@@ -9946,9 +9946,29 @@ const Sharing = {
     const show=()=>{const on=plain(man.value).includes('otis2000');label.style.display=on?'flex':'none';if(!on&&check.checked){check.checked=false;sel.value='';}};
     man.addEventListener('input',show); man.addEventListener('change',show); show();
   }
+  // Sugerencias del teclado: valores de las demás fichas, recalculados cada vez.
+  function suggestions(){
+    const root=document.getElementById('inst-global-fields-inputs'); if(!root)return;
+    const current=document.getElementById('inst-id')?.value;
+    root.querySelectorAll('input[data-gfield]').forEach((input,n)=>{
+      if(!['text','number','tel','email'].includes(input.type))return;
+      const field=plain(input.dataset.gfield), found=new Map();
+      (State.installations||[]).forEach(inst=>{
+        if(inst.id===current)return;
+        Object.entries(inst.values||{}).forEach(([name,value])=>{
+          const text=typeof value==='string'?value.trim():typeof value==='number'?String(value):'';
+          if(plain(name)===field&&text&&!text.startsWith('data:')&&!found.has(text.toLowerCase()))found.set(text.toLowerCase(),text);
+        });
+      });
+      const list=document.createElement('datalist'); list.id='sug-'+n;
+      [...found.values()].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).forEach(v=>{const o=document.createElement('option');o.value=v;list.append(o);});
+      input.parentElement.querySelector('#sug-'+n)?.remove();
+      input.after(list); input.setAttribute('list',list.id); input.setAttribute('autocomplete','off');
+    });
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     const render=InstallationsModule.renderGlobalFieldInputsInModal;
-    InstallationsModule.renderGlobalFieldInputsInModal=function(...a){ensureField();const r=render.apply(this,a);decorate();return r;};
+    InstallationsModule.renderGlobalFieldInputsInModal=function(...a){ensureField();const r=render.apply(this,a);decorate();suggestions();return r;};
   });
 })();
 </script>
