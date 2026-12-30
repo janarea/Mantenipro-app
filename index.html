@@ -10042,5 +10042,25 @@ const Sharing = {
   });
 })();
 </script>
+<script>
+// Confirmación antes de eliminar o quitar cualquier cosa.
+(function(){
+  window.addEventListener('click',event=>{
+    const button=event.target.closest?.('button,[role="button"],a,[onclick]'); if(!button)return;
+    const text=(button.textContent||'').trim(), hint=(button.getAttribute('aria-label')||button.title||'').trim();
+    const action=button.getAttribute('onclick')||'';
+    const word=/^[^\p{L}]*(eliminar|borrar|quitar|anular|vaciar)(?![\p{L}])/iu;
+    const isDelete=word.test(text)||word.test(hint)
+      ||button.matches('[data-rm],[data-remove-attachment],[data-remove],[data-delete]')
+      ||/\.(delete\w*|remove\w*|clearAll\w*|clearReceiptPhoto|clearOccurrenceOverrides|resetDaySchedule)\(/.test(action);
+    if(!isDelete||/filtro|búsqueda|selección/i.test(text+' '+hint))return;
+    const what=(text.length>3&&text.length<40?text:hint||'Eliminar').replace(/^[^\p{L}]+|[^\p{L}]+$/gu,'');
+    const ask=window.confirm.bind(window);
+    if(!ask('¿Seguro que quieres continuar?\n\n'+what)){event.preventDefault();event.stopImmediatePropagation();return;}
+    // Ya se ha confirmado: que la acción no vuelva a preguntar.
+    const original=window.confirm; window.confirm=()=>true; setTimeout(()=>{window.confirm=original;},0);
+  },true);
+})();
+</script>
 </body>
 </html>
