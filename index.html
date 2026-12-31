@@ -6927,6 +6927,7 @@ body.mpro-dark{background:#0f172a!important;color:#e2e8f0!important}body.mpro-da
         if (id) {
           const idx = State.installations.findIndex(i => i.id === id);
           if (idx !== -1) {
+            if (Sharing.norm(State.installations[idx].unit) !== Sharing.norm(unit)) Sharing.renamed(State.installations[idx], unit, Date.now());
             State.installations[idx] = { ...State.installations[idx], unit, address, barcode, latitude, longitude, values, photos: State.installations[idx].photos || [] };
           }
         } else {
@@ -9094,7 +9095,7 @@ const Sharing = {
     const unitOf = id => { const i = instById.get(id); return i ? i.unit : ''; };
     return {
       version: 1, ownerEmail: this.me(), ownerName: DriveSync.accountName || this.me(), updatedAt: Date.now(),
-      installations: (State.installations || []).map(i => ({ id: i.id, unit: i.unit, address: i.address, barcode: i.barcode, latitude: i.latitude, longitude: i.longitude, values: i.values, sync: i.sync })),
+      installations: (State.installations || []).map(i => ({ id: i.id, unit: i.unit, address: i.address, barcode: i.barcode, latitude: i.latitude, longitude: i.longitude, values: i.values, sync: i.sync, renames: i.renames, unitAt: i.unitAt })),
       fieldConfig: State.globalInstallationFieldConfig || {}, sectionLabels: State.installationSectionLabels || {},
       notes: (State.notes || []).filter(n => n.shared === true).map(n => {
         const ref = String(n.linkRef || ''); const id = ref.startsWith('installation:') ? ref.slice(13) : '';
@@ -9574,7 +9575,33 @@ const Sharing = {
     if (!DriveSync.checked && !DriveSync.pulling && !DriveSync.pushing) DriveSync.pull(false).catch(() => {});
     if (!DriveSync.checked || DriveSync.pulling || DriveSync.pushing || editing) { this.retry = setTimeout(() => this.merge(), 5000); return; }
     // Un fallo en un paso no impide los siguientes.
-    ['autoImport','combine','relink','autoNotes','autoDocs'].forEach(step => { try { this[step](); } catch (e) { console.warn('Compartir: fallo en ' + step, e); } });
+    ['applyRenames','autoImport','combine','relink','autoNotes','autoDocs'].forEach(step => { try { this[step](); } catch (e) { console.warn('Compartir: fallo en ' + step, e); } });
+  },
+  // Cambiar el número no crea otra ficha: se recuerda el anterior.
+  renamed(inst, unit, at) {
+    const old = this.norm(inst.unit), next = this.norm(unit);
+    inst.renames = [...new Set([...(inst.renames || []), old])].filter(k => k !== next);
+    inst.unitAt = at; inst.unit = unit;
+    (State.notes || []).forEach(n => {
+      if (n.sharedUnit && this.norm(n.sharedUnit) === old) n.sharedUnit = unit;
+      if (n.extraUnits) n.extraUnits = n.extraUnits.map(u => this.norm(u) === old ? unit : u);
+    });
+    this.cfg.imported = [...new Set([...(this.cfg.imported || []), old, next])]; this.save();
+  },
+  // Aplica los cambios de número hechos por otras personas.
+  applyRenames() {
+    let changed = false;
+    this.remote.forEach(r => (r.installations || []).forEach(src => {
+      if (!src.unitAt || !src.renames?.length) return;
+      const list = State.installations || [];
+      if (list.some(i => this.norm(i.unit) === this.norm(src.unit))) return;
+      const inst = list.find(i => src.renames.includes(this.norm(i.unit)) && src.unitAt > (i.unitAt || 0));
+      if (!inst) return;
+      this.renamed(inst, src.unit, src.unitAt);
+      inst.renames = [...new Set([...inst.renames, ...src.renames])].filter(k => k !== this.norm(src.unit));
+      changed = true;
+    }));
+    if (changed) { Storage.save(); UI.refreshAll(); }
   },
   // Importa solas las unidades que no tengo. Si luego borro una, no vuelve a entrar.
   autoImport() {
@@ -9583,6 +9610,7 @@ const Sharing = {
     let count = 0;
     this.remote.forEach(r => (r.installations || []).forEach(src => {
       const k = this.norm(src.unit); if (!k || have.has(k) || done.has(k)) return;
+      if ((State.installations || []).some(i => (i.renames || []).includes(k))) return;
       const copy = JSON.parse(JSON.stringify(src));
       copy.id = 'shi_' + k.replace(/[^a-z0-9]+/g, '_') + '_' + String(src.id || ''); copy.importedFrom = r.ownerEmail; copy.photos = [];
       this.adoptFields(copy, r);
