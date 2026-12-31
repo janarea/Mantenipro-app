@@ -9463,9 +9463,9 @@ const Sharing = {
     try { UI.refreshAll(); } catch (_e) {}
   },
   summary() {
-    const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + '. ';
+    const sent = 'Tu cuenta: ' + this.me() + '. Envías a: ' + (this.cfg.emails.join(', ') || 'nadie') + '. Notas marcadas para compartir: ' + (State.notes || []).filter(n => n.shared === true).length + '. Último envío: ' + (this.cfg.sentAt ? new Date(this.cfg.sentAt).toLocaleString('es-ES') : 'ninguno') + '. ';
     if (!this.remote.length) return sent + 'No recibes datos de nadie. La otra persona tiene que añadir tu correo en su app.';
-    return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
+    return sent + 'Recibes de: ' + this.remote.map(r => `${r.ownerEmail}: ${(r.installations || []).length} fichas y ${(r.notes || []).length} notas, enviado ${new Date(r.updatedAt).toLocaleString('es-ES')}`).join(' · ');
   },
   differences(inst) {
     const mine = this.fieldsOf(inst); const map = new Map(); let pendingChoice = false;
@@ -9573,7 +9573,8 @@ const Sharing = {
     const editing = [...document.querySelectorAll('.modal-backdrop,[role="dialog"]')].some(m => m.getClientRects().length);
     if (!DriveSync.checked && !DriveSync.pulling && !DriveSync.pushing) DriveSync.pull(false).catch(() => {});
     if (!DriveSync.checked || DriveSync.pulling || DriveSync.pushing || editing) { this.retry = setTimeout(() => this.merge(), 5000); return; }
-    this.autoImport(); this.combine(); this.relink(); this.autoNotes(); this.autoDocs();
+    // Un fallo en un paso no impide los siguientes.
+    ['autoImport','combine','relink','autoNotes','autoDocs'].forEach(step => { try { this[step](); } catch (e) { console.warn('Compartir: fallo en ' + step, e); } });
   },
   // Importa solas las unidades que no tengo. Si luego borro una, no vuelve a entrar.
   autoImport() {
